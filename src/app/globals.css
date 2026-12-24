@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #13245c;
+  --color-water: #2fa8e8;
+  --color-mist: #f1f6fd;
+  --color-status-new: #d92d20;
+  --color-status-progress: #f5b700;
+  --color-status-fixed: #15803d;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-navy);
+}
+
+/* No box around a map pin after a mouse click; keyboard focus still shows. */
+.leaflet-interactive:focus:not(:focus-visible) {
+  outline: none;
+}
