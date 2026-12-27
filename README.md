@@ -11,6 +11,8 @@ Live: https://qatra-virid.vercel.app
 **Residents (no login)**
 
 - Report a flood or leak with a photo and location
+- Use the app in Urdu or English
+- Say the problem out loud instead of typing it
 - Follow reports on a live map: new, in progress, fixed
 - Add "Affects me too" to a report, or share it on WhatsApp
 - Request a water tanker, see your place in the queue and get an alert when it is on the way
@@ -28,7 +30,8 @@ Light and dark mode.
 ## Where Gemini is used
 
 1. **Urgency rating:** rates each photo from 1 to 5 with a one-line reason. The report is saved even if this fails.
-2. **Staff plan:** picks up to three reports to attend first and says why. No names, phone numbers or photos are sent.
+2. **Voice reports:** writes down what a resident says, in Urdu or English, and picks leak or flood. The resident checks it before sending. Qatra does not keep the recording.
+3. **Staff plan:** picks up to three reports to attend first and says why. No names, phone numbers or photos are sent.
 
 Gemini only advises. Staff decide.
 
@@ -52,9 +55,10 @@ Real entries are never touched.
 - No spam protection on reports
 - One shared staff password
 - Tanker alerts work only while the app is open
-- English only
+- The staff page is in English only
+- Voice needs internet and has been tested with computer-generated speech, not yet with real Karachi speakers
 
 ## After the submission
 
 Added after the hackathon deadline: the redesign and animations, rain forecast, "Affects me too", WhatsApp sharing,
-the Gemini staff plan, offline reporting, tanker alerts and dark mode.
+the Gemini staff plan, offline reporting, tanker alerts, dark mode, Urdu and voice reports.

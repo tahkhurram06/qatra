@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useT } from "@/lib/i18n";
 import Icon from "./Icon";
 
 const WAVE = "M0 20c50 0 50-14 100-14s50 14 100 14 50-14 100-14 50 14 100 14 50-14 100-14 50 14 100 14 50-14 100-14 50 14 100 14v40H0Z";
@@ -13,6 +14,7 @@ function Wave({ className }: { className: string }) {
 
 /** The top of the home screen. Rain falls when it is forecast. */
 export default function Hero({ raining }: { raining: boolean }) {
+  const t = useT();
   return (
     <div className="relative isolate overflow-hidden rounded-2xl bg-navy p-5 pb-16 text-white lg:p-6 lg:pb-16">
       <div aria-hidden="true" className="absolute inset-0 -z-10">
@@ -29,19 +31,19 @@ export default function Hero({ raining }: { raining: boolean }) {
         <Wave className="h-6 fill-water [animation-duration:7s]" />
       </div>
       <h1 className="animate-rise text-3xl font-bold leading-[1.1] lg:text-[2.1rem]">
-        Water trouble in your street? Put it on the map.
+        {t("Water trouble in your street? Put it on the map.")}
       </h1>
       <p className="mt-2 animate-rise text-white/85 [animation-delay:80ms]">
-        Report leaks and flooded streets in Karachi, and follow each one until it is fixed.
+        {t("Report leaks and flooded streets in Karachi, and follow each one until it is fixed.")}
       </p>
       <div className="mt-4 grid animate-rise grid-cols-2 gap-2 [animation-delay:160ms]">
         <Link href="/report" className="btn whitespace-nowrap bg-white px-2 text-navy hover:bg-foam">
           <Icon name="camera" />
-          Report it
+          {t("Report it")}
         </Link>
         <Link href="/tanker" className="btn whitespace-nowrap border border-white/50 bg-navy px-2 hover:border-white">
           <Icon name="truck" />
-          Get a tanker
+          {t("Get a tanker")}
         </Link>
       </div>
     </div>

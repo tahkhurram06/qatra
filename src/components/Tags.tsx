@@ -1,20 +1,24 @@
+import { useT } from "@/lib/i18n";
 import { STATUS } from "@/lib/labels";
 import type { ReportStatus } from "@/lib/types";
 
 export function StatusBadge({ status }: { status: ReportStatus }) {
+  const t = useT();
   return (
     <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${STATUS[status].badge}`}>
-      {STATUS[status].label}
+      {t(STATUS[status].label)}
     </span>
   );
 }
 
 export function DemoTag() {
-  return <span className="rounded-md border border-ink/25 px-1.5 text-xs text-ink/70">Demo data</span>;
+  const t = useT();
+  return <span className="rounded-md border border-ink/25 px-1.5 text-xs text-ink/70">{t("Demo data")}</span>;
 }
 
 /** Five bars, filled up to Gemini's rating. */
 export function Urgency({ level }: { level: number }) {
+  const t = useT();
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
       <span className="flex gap-0.5" aria-hidden="true">
@@ -27,7 +31,7 @@ export function Urgency({ level }: { level: number }) {
           />
         ))}
       </span>
-      Urgency {level} of 5
+      {t("Urgency {level} of 5", { level })}
     </span>
   );
 }

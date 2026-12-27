@@ -1,6 +1,6 @@
 // Lets Qatra open without internet. Nothing private is kept: no staff pages,
 // no tanker requests, only the public pages, their files and the report list.
-const CACHE = "qatra-v2";
+const CACHE = "qatra-v3";
 const PAGES = ["/", "/report", "/tanker"];
 
 // Matches the app's own files, wherever their names are written.
@@ -16,9 +16,17 @@ async function saveFile(cache, url, seen) {
   seen.add(url);
   const response = (await cache.match(url)) ?? (await fetch(url));
   if (!response.ok) return;
-  const script = url.split("?")[0].endsWith(".js") ? await response.clone().text() : "";
+  const path = url.split("?")[0];
+  const text = /\.(js|css)$/.test(path) ? await response.clone().text() : "";
   await cache.put(url, response);
-  await saveNamed(cache, script, seen);
+  if (path.endsWith(".js")) return saveNamed(cache, text, seen);
+  // Stylesheets name their fonts from where they are (../media/), Urdu included.
+  const fonts = new Set(text.match(/\.\.\/media\/[^"')\s]+\.woff2/g) ?? []);
+  await Promise.all(
+    [...fonts].map((font) =>
+      saveFile(cache, new URL(font, new URL(url, self.location.origin)).pathname, seen).catch(() => {}),
+    ),
+  );
 }
 
 function saveNamed(cache, text, seen) {

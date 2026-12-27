@@ -14,6 +14,8 @@ export interface Report {
   /** 1 (minor) to 5 (dangerous), set by Gemini. null until rated. */
   urgency: number | null;
   urgencyReason: string | null;
+  /** The same reason in Urdu. */
+  urgencyReasonUr: string | null;
   /** How many other people said it affects them too. */
   affected: number;
   createdAt: number;
@@ -38,7 +40,7 @@ export type NewReport = Pick<Report, "type" | "lat" | "lng" | "note"> &
   Partial<Pick<Report, "isDemo" | "id" | "createdAt">>;
 
 export type ReportPatch = Partial<
-  Pick<Report, "status" | "urgency" | "urgencyReason">
+  Pick<Report, "status" | "urgency" | "urgencyReason" | "urgencyReasonUr">
 >;
 
 export type NewTankerRequest = Pick<

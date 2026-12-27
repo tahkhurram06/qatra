@@ -14,6 +14,7 @@ import {
 } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import type { FloodWarning } from "@/lib/flood-warnings";
+import { useT } from "@/lib/i18n";
 import { STATUS, TYPE_LABEL } from "@/lib/labels";
 import { KARACHI_CENTER, MAP_LIMITS } from "@/lib/report-rules";
 import type { Report } from "@/lib/types";
@@ -84,6 +85,7 @@ function Controls({ focus, selected, onSelect }: Pick<Props, "focus" | "selected
 }
 
 export default function ReportMap({ reports, warnings, focus, selected, onSelect }: Props) {
+  const t = useT();
   return (
     <MapContainer
       center={[KARACHI_CENTER.lat, KARACHI_CENTER.lng]}
@@ -109,7 +111,7 @@ export default function ReportMap({ reports, warnings, focus, selected, onSelect
         />
       ))}
       {reports.map((report) => {
-        const label = `${TYPE_LABEL[report.type]}, ${STATUS[report.status].label.toLowerCase()}`;
+        const label = `${t(TYPE_LABEL[report.type])}, ${t(STATUS[report.status].label).toLowerCase()}`;
         const active = selected?.id === report.id;
         return (
           <Marker

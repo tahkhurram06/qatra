@@ -52,6 +52,8 @@ const SCHEMA = `
     primary key (report_id, device)
   );
 
+  alter table reports add column if not exists urgency_reason_ur text;
+
   alter table confirmations enable row level security;
   alter table reports enable row level security;
   alter table photos enable row level security;
@@ -62,7 +64,7 @@ const SCHEMA = `
 const MILLIS = `(extract(epoch from created_at) * 1000)::float8 as "createdAt"`;
 
 const REPORT = `id, type, status, lat, lng, note, has_photo as "hasPhoto", urgency,
-  urgency_reason as "urgencyReason", ${MILLIS}, is_demo as "isDemo",
+  urgency_reason as "urgencyReason", urgency_reason_ur as "urgencyReasonUr", ${MILLIS}, is_demo as "isDemo",
   (select count(*)::int from confirmations where report_id = reports.id) as affected`;
 
 const TANKER = `id, name, phone, area, address, gallons, status, ${MILLIS}, is_demo as "isDemo"`;
@@ -93,6 +95,9 @@ export function createPostgresStore(url: string): Store {
            select 1 from pg_constraint
            where conrelid = to_regclass('tankers') and conname = 'tankers_status_check'
              and pg_get_constraintdef(oid) like '%on_the_way%'
+         ) and exists (
+           select 1 from pg_attribute
+           where attrelid = to_regclass('reports') and attname = 'urgency_reason_ur'
          ) as yes`,
       );
       if (!found.rows[0].yes) await pool.query(SCHEMA);
@@ -137,7 +142,7 @@ export function createPostgresStore(url: string): Store {
     },
 
     async updateReport(id, patch) {
-      const columns = { status: "status", urgency: "urgency", urgencyReason: "urgency_reason" };
+      const columns = { status: "status", urgency: "urgency", urgencyReason: "urgency_reason", urgencyReasonUr: "urgency_reason_ur" };
       const changes = Object.entries(columns).filter(([key]) => key in patch);
       const rows = await query<Report>(
         changes.length

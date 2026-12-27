@@ -2,16 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLang, useT } from "@/lib/i18n";
 import Icon from "./Icon";
 import { TABS } from "./tabs";
 
 /** Phones only; larger screens have these links in the header. */
 export default function BottomNav() {
   const pathname = usePathname();
+  const t = useT();
+  const dir = useLang() === "ur" ? "rtl" : "ltr";
 
   return (
     <nav
       aria-label="Main"
+      dir={dir}
       className="grid shrink-0 grid-cols-3 border-t border-ink/10 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {TABS.map((tab) => {
@@ -28,7 +32,7 @@ export default function BottomNav() {
             <span className={`rounded-full px-5 py-1 ${active ? "bg-foam" : ""}`}>
               <Icon name={tab.icon} />
             </span>
-            {tab.label}
+            {t(tab.label)}
           </Link>
         );
       })}

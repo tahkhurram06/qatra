@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useT } from "@/lib/i18n";
 import Icon from "./Icon";
 
 // The theme lives on <html>, set before the first paint by the layout.
@@ -14,6 +15,8 @@ const isDark = () => document.documentElement.dataset.theme === "dark";
 
 export default function ThemeButton() {
   const dark = useSyncExternalStore(subscribe, isDark, () => false);
+
+  const t = useT();
 
   function toggle(event: React.MouseEvent<HTMLButtonElement>) {
     const next = dark ? "light" : "dark";
@@ -50,9 +53,9 @@ export default function ThemeButton() {
     <button
       type="button"
       onClick={toggle}
-      aria-label="Dark mode"
+      aria-label={t("Dark mode")}
       aria-pressed={dark}
-      title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={t(dark ? "Switch to light mode" : "Switch to dark mode")}
       className="rounded-lg p-2 text-white/75 transition-colors hover:bg-white/15 hover:text-white"
     >
       <Icon key={dark ? "sun" : "moon"} name={dark ? "sun" : "moon"} className="size-5 animate-turn" />

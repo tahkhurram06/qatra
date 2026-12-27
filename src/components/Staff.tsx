@@ -76,7 +76,7 @@ export default function Staff() {
   ] as const;
 
   return (
-    <div className="mx-auto max-w-7xl p-4 pb-8 lg:p-8">
+    <div dir="ltr" lang="en" data-english className="mx-auto max-w-7xl p-4 pb-8 lg:p-8">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-bold lg:text-4xl">Staff dashboard</h1>
         <button type="button" onClick={signOut} className="btn btn-plain px-4 py-2 text-sm">

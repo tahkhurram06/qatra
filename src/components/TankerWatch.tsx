@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { alertPhone } from "@/lib/alert-phone";
+import { useT } from "@/lib/i18n";
 import type { TankerTicket } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { useTicketId } from "@/lib/use-ticket";
@@ -40,6 +41,7 @@ function Watch({ id }: { id: string }) {
   const { data: ticket } = usePoll<TankerTicket>(`/api/tankers/${encodeURIComponent(id)}`, 10_000, true);
   const [closed, setClosed] = useState(() => remembered(CLOSED));
   const pathname = usePathname();
+  const t = useT();
   const status = ticket?.status;
 
   useEffect(() => {
@@ -49,9 +51,9 @@ function Watch({ id }: { id: string }) {
     remember(ALERTED, key);
     if (status in NEWS) {
       const news = NEWS[status as keyof typeof NEWS];
-      alertPhone(news.title, news.body);
+      alertPhone(t(news.title), t(news.body));
     }
-  }, [id, status]);
+  }, [id, status, t]);
 
   // The tanker page already says it in big letters.
   const key = `${id}:${status}`;
@@ -66,9 +68,9 @@ function Watch({ id }: { id: string }) {
       }`}
     >
       <Icon name="truck" className="size-5" />
-      <span className="min-w-0 flex-1">{news.title}</span>
+      <span className="min-w-0 flex-1">{t(news.title)}</span>
       <Link href="/tanker" className="font-bold underline">
-        View
+        {t("View")}
       </Link>
       <button
         type="button"
@@ -78,7 +80,7 @@ function Watch({ id }: { id: string }) {
         }}
         className="font-bold underline"
       >
-        Close
+        {t("Close")}
       </button>
     </p>
   );

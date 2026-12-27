@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { compressPhoto } from "@/lib/compress-photo";
 import { distance } from "@/lib/geo";
+import { useT } from "@/lib/i18n";
 import { timeAgo, TYPE_LABEL } from "@/lib/labels";
 import { sendOrSave } from "@/lib/outbox";
 import { isInKarachi, MAX_NOTE } from "@/lib/report-rules";
@@ -14,6 +15,7 @@ import { useOnline } from "@/lib/use-online";
 import { useReports } from "@/lib/use-reports";
 import Icon from "./Icon";
 import type { Point } from "./LocationPicker";
+import VoiceButton from "./VoiceButton";
 
 // Leaflet needs the browser, so it is not rendered on the server.
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
@@ -32,12 +34,14 @@ const TYPES: { value: ReportType; label: string; hint: string }[] = [
 ];
 
 export default function ReportForm() {
+  const t = useT();
   const [type, setType] = useState<ReportType | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [point, setPoint] = useState<Point | null>(null);
   const [locating, setLocating] = useState(false);
-  const [locationMessage, setLocationMessage] = useState("");
+  // Kept in English with its value apart, so it follows the chosen language.
+  const [location, setLocation] = useState<{ text: string; off?: number }>({ text: "" });
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   /** The new report, or the existing one that was confirmed instead. */
@@ -81,16 +85,14 @@ export default function ReportForm() {
 
   function choosePoint(next: Point, accuracy = 0) {
     if (!isInKarachi(next.lat, next.lng)) {
-      setLocationMessage("That spot is outside Karachi. Tap the right place on the map.");
+      setLocation({ text: "That spot is outside Karachi. Tap the right place on the map." });
       return;
     }
     setPoint(next);
-    setLocationMessage(
+    setLocation(
       accuracy > ROUGH_M
-        ? `This is a rough guess: it could be ${
-            accuracy < 1000 ? `${Math.round(accuracy / 100) * 100} m` : `${Math.round(accuracy / 1000)} km`
-          } off. Tap the exact spot on the map.`
-        : "Pin set. Tap the map to move it.",
+        ? { text: "This is a rough guess: it could be {off} off. Tap the exact spot on the map.", off: accuracy }
+        : { text: "Pin set. Tap the map to move it." },
     );
   }
 
@@ -102,12 +104,12 @@ export default function ReportForm() {
 
   function useMyLocation() {
     if (!navigator.geolocation) {
-      setLocationMessage("This browser can't share location. Tap your spot on the map.");
+      setLocation({ text: "This browser can't share location. Tap your spot on the map." });
       return;
     }
     const request = ++gpsRequest.current;
     setLocating(true);
-    setLocationMessage("");
+    setLocation({ text: "" });
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (request !== gpsRequest.current) return;
@@ -117,7 +119,7 @@ export default function ReportForm() {
       () => {
         if (request !== gpsRequest.current) return;
         setLocating(false);
-        setLocationMessage("Couldn't get your location. Tap your spot on the map.");
+        setLocation({ text: "Couldn't get your location. Tap your spot on the map." });
       },
       // Without internet, a phone takes longer to find itself.
       { enableHighAccuracy: true, timeout: 25_000 },
@@ -149,11 +151,16 @@ export default function ReportForm() {
     }
   }
 
+  function heard(words: string, kind: ReportType | null) {
+    setNote((before) => [before, words].filter(Boolean).join(" ").slice(0, MAX_NOTE));
+    if (kind) setType((chosen) => chosen ?? kind);
+  }
+
   function reset() {
     setType(null);
     setPhoto(null);
     setPoint(null);
-    setLocationMessage("");
+    setLocation({ text: "" });
     setNote("");
     setSent(null);
   }
@@ -177,44 +184,50 @@ export default function ReportForm() {
             </svg>
           </div>
           <h1 className="mt-4 text-3xl font-bold">
-            {sent.how === "confirmed" && "You're counted"}
-            {sent.how === "sent" && "Report sent"}
-            {sent.how === "saved" && "Saved on your phone"}
+            {sent.how === "confirmed" && t("You're counted")}
+            {sent.how === "sent" && t("Report sent")}
+            {sent.how === "saved" && t("Saved on your phone")}
           </h1>
           <p className="mt-2 text-ink/75">
-            {sent.how === "confirmed" && "Staff can now see that this problem affects more people."}
+            {sent.how === "confirmed" && t("Staff can now see that this problem affects more people.")}
             {sent.how === "sent" &&
-              "It is on the map as a new report. Gemini's urgency rating usually appears there within a few seconds."}
+              t("It is on the map as a new report. Gemini's urgency rating usually appears there within a few seconds.")}
             {sent.how === "saved" &&
-              "It has not been sent yet. It sends by itself when the internet returns, while Qatra is open. If you close Qatra, open it again later."}
+              t("It has not been sent yet. It sends by itself when the internet returns, while Qatra is open. If you close Qatra, open it again later.")}
           </p>
           <Link
             href={sent.how === "saved" ? "/" : `/?report=${sent.id}`}
             className="btn btn-main mt-6 w-full"
           >
-            {sent.how === "saved" ? "Back to the map" : "See it on the map"}
+            {t(sent.how === "saved" ? "Back to the map" : "See it on the map")}
           </Link>
           <button type="button" onClick={reset} className="btn btn-plain mt-2 w-full">
-            Report another
+            {t("Report another")}
           </button>
         </div>
       </section>
     );
   }
 
-  const missing = [!type && "problem type", !photo && "photo", !point && "location"]
+  const missing = [!type && t("problem type"), !photo && t("photo"), !point && t("location")]
     .filter(Boolean)
-    .join(", ");
+    .join(t(", "));
+  const off = location.off ?? 0;
+  const locationMessage =
+    location.text &&
+    t(location.text, {
+      off: off < 1000 ? t("{n} m", { n: Math.round(off / 100) * 100 }) : t("{n} km", { n: Math.round(off / 1000) }),
+    });
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-5xl p-4 pb-8 lg:p-8">
-      <h1 className="text-3xl font-bold lg:text-4xl">Report a problem</h1>
-      <p className="mt-1 text-ink/75">Three things: what it is, a photo, and where.</p>
+      <h1 className="text-3xl font-bold lg:text-4xl">{t("Report a problem")}</h1>
+      <p className="mt-1 text-ink/75">{t("Three things: what it is, a photo, and where.")}</p>
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="card space-y-6 p-5 lg:p-6">
           <fieldset>
-            <legend className="mb-2 font-semibold">What is it?</legend>
+            <legend className="mb-2 font-semibold">{t("What is it?")}</legend>
             <div className="grid grid-cols-2 gap-3">
               {TYPES.map((option) => (
                 <label key={option.value} className="choice p-4">
@@ -227,24 +240,24 @@ export default function ReportForm() {
                     className="sr-only"
                   />
                   <Icon name={option.value} className="mx-auto size-9 text-accent" />
-                  <span className="mt-2 block font-semibold">{option.label}</span>
-                  <span className="block text-xs font-normal text-ink/70">{option.hint}</span>
+                  <span className="mt-2 block font-semibold">{t(option.label)}</span>
+                  <span className="block text-xs font-normal text-ink/70">{t(option.hint)}</span>
                 </label>
               ))}
             </div>
           </fieldset>
 
           <div>
-            <h2 className="mb-2 font-sans text-base font-semibold tracking-normal">Photo</h2>
+            <h2 className="mb-2 font-sans text-base font-semibold tracking-normal">{t("Photo")}</h2>
             <label className="flex min-h-44 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-ink/25 bg-mist transition-colors hover:border-accent has-focus-visible:outline-3 has-focus-visible:outline-water">
               {photo && !preparing ? (
                 // A local preview, so the Next.js image optimiser is not needed.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo} alt="Your photo" className="max-h-72 w-full object-contain" />
+                <img src={photo} alt={t("Your photo")} className="max-h-72 w-full object-contain" />
               ) : (
                 <span className="flex flex-col items-center gap-2 p-4 font-medium">
                   <Icon name="camera" className="size-9 text-accent" />
-                  {preparing ? "Preparing photo…" : "Take or choose a photo"}
+                  {t(preparing ? "Preparing photo…" : "Take or choose a photo")}
                 </span>
               )}
               <input
@@ -259,27 +272,29 @@ export default function ReportForm() {
               />
             </label>
             <p className="mt-1.5 text-xs text-ink/70">
-              {photo && "Tap the photo to change it. "}
-              Google Gemini checks the photo to rate how urgent it is.
+              {photo && t("Tap the photo to change it.") + " "}
+              {t("Google Gemini checks the photo to rate how urgent it is.")}
             </p>
           </div>
 
           <label className="block font-semibold">
-            Details <span className="text-sm font-normal text-ink/70">(optional)</span>
+            {t("Details")} <span className="text-sm font-normal text-ink/70">{t("(optional)")}</span>
             <textarea
+              dir="auto"
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={MAX_NOTE}
               rows={3}
-              placeholder="For example: knee-deep water near the main gate"
+              placeholder={t("For example: knee-deep water near the main gate")}
               className="field"
             />
           </label>
+          <VoiceButton onHeard={heard} />
         </div>
 
         <div className="card p-5 lg:p-6">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="font-sans text-base font-semibold tracking-normal">Where is it?</h2>
+            <h2 className="font-sans text-base font-semibold tracking-normal">{t("Where is it?")}</h2>
             <button
               type="button"
               onClick={useMyLocation}
@@ -287,28 +302,30 @@ export default function ReportForm() {
               className="btn btn-plain px-4 py-2 text-sm"
             >
               <Icon name="pin" className="size-4.5" />
-              {locating ? "Finding you…" : "Use my location"}
+              {t(locating ? "Finding you…" : "Use my location")}
             </button>
           </div>
           <LocationPicker point={point} onPick={tapMap} />
           {!online && (
             <p className="mt-1.5 text-xs font-semibold">
-              The map picture may be blank offline. &quot;Use my location&quot; still works.
+              {t('The map picture may be blank offline. "Use my location" still works.')}
             </p>
           )}
           <p className="mt-1.5 text-xs text-ink/70" aria-live="polite">
-            {locationMessage || "Or tap the spot on the map."}
+            {locationMessage || t("Or tap the spot on the map.")}
           </p>
 
           {nearby && (
             <div className="mt-4 animate-rise rounded-xl bg-foam p-4" role="status">
               <p className="font-semibold">
-                {TYPE_LABEL[nearby.report.type]} already reported{" "}
-                {Math.max(10, Math.round(nearby.metres / 10) * 10)} m away
+                {t("{type} already reported {m} m away", {
+                  type: t(TYPE_LABEL[nearby.report.type]),
+                  m: Math.max(10, Math.round(nearby.metres / 10) * 10),
+                })}
               </p>
               <p className="text-sm">
-                {timeAgo(nearby.report.createdAt, now)}
-                {nearby.report.isDemo && " (demo data)"}
+                {timeAgo(nearby.report.createdAt, now, t)}
+                {nearby.report.isDemo && " " + t("(demo data)")}
                 {nearby.report.note && `: "${nearby.report.note}"`}
               </p>
               <button
@@ -318,13 +335,13 @@ export default function ReportForm() {
                 className="btn btn-plain mt-3 px-4 py-2 text-sm"
               >
                 <Icon name="people" className="size-4.5" />
-                It&apos;s the same one, count me in
+                {t("It's the same one, count me in")}
               </button>
             </div>
           )}
           {error && (
             <p role="alert" className="alert mt-4">
-              {error}
+              {t(error)}
             </p>
           )}
           <button
@@ -332,10 +349,10 @@ export default function ReportForm() {
             disabled={!!missing || sending || preparing}
             className="btn btn-main mt-5 w-full py-3.5 text-lg"
           >
-            {sending ? "Sending…" : "Send report"}
+            {t(sending ? "Sending…" : "Send report")}
           </button>
           {missing && (
-            <p className="mt-2 text-center text-sm text-ink/70">Still needed: {missing}</p>
+            <p className="mt-2 text-center text-sm text-ink/70">{t("Still needed: {list}", { list: missing })}</p>
           )}
         </div>
       </div>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/tanker-rules";
 import { usePoll } from "@/lib/use-poll";
 import { saveTicket } from "@/lib/use-ticket";
+import { useT } from "@/lib/i18n";
 import Icon from "./Icon";
 
 const STEPS = [
@@ -20,6 +21,7 @@ const STEPS = [
 ];
 
 export default function TankerForm() {
+  const t = useT();
   const queue = usePoll<{ waiting: number }>("/api/tankers");
   const [gallons, setGallons] = useState(GALLONS[0]);
   const [sending, setSending] = useState(false);
@@ -57,22 +59,22 @@ export default function TankerForm() {
     <div className="mx-auto grid max-w-5xl items-start gap-4 p-4 pb-8 lg:grid-cols-[2fr_3fr] lg:gap-6 lg:p-8">
       <section className="rounded-2xl bg-navy p-6 text-white lg:p-8">
         <Icon name="truck" className="size-10 text-water" />
-        <h1 className="mt-3 text-3xl font-bold lg:text-4xl">Request a water tanker</h1>
+        <h1 className="mt-3 text-3xl font-bold lg:text-4xl">{t("Request a water tanker")}</h1>
         <div className="mt-6 flex items-end gap-3">
           <span className="font-display text-6xl font-bold leading-none text-water">
             {queue.data ? queue.data.waiting : "–"}
           </span>
           <span className="pb-1 text-white/80">
-            {queue.data?.waiting === 1 ? "request" : "requests"}
+            {t(queue.data?.waiting === 1 ? "request" : "requests")}
             <br />
-            in the queue now
+            {t("in the queue now")}
           </span>
         </div>
         <ol className="mt-6 hidden space-y-3 border-t border-white/15 pt-6 text-white/85 sm:block">
           {STEPS.map((step, index) => (
             <li key={step} className="flex gap-3">
               <span className="font-display font-bold text-water">{index + 1}</span>
-              {step}
+              {t(step)}
             </li>
           ))}
         </ol>
@@ -80,15 +82,16 @@ export default function TankerForm() {
 
       <form onSubmit={submit} className="card grid gap-4 p-5 sm:grid-cols-2 lg:p-8">
         <label className="block font-semibold">
-          Name
-          <input name="name" required maxLength={MAX_NAME} autoComplete="name" className="field" />
+          {t("Name")}
+          <input name="name" required maxLength={MAX_NAME} autoComplete="name" dir="auto" className="field" />
         </label>
 
         <label className="block font-semibold">
-          Phone number
+          {t("Phone number")}
           <input
             name="phone"
             type="tel"
+            dir="ltr"
             required
             maxLength={20}
             autoComplete="tel"
@@ -98,13 +101,14 @@ export default function TankerForm() {
         </label>
 
         <label className="block font-semibold sm:col-span-2">
-          Area
+          {t("Area")}
           <input
+            dir="auto"
             name="area"
             required
             maxLength={MAX_AREA}
             list="areas"
-            placeholder="For example: Naya Nazimabad"
+            placeholder={t("For example: Naya Nazimabad")}
             className="field"
           />
           <datalist id="areas">
@@ -115,19 +119,20 @@ export default function TankerForm() {
         </label>
 
         <label className="block font-semibold sm:col-span-2">
-          Address
+          {t("Address")}
           <textarea
+            dir="auto"
             name="address"
             required
             maxLength={MAX_ADDRESS}
             rows={2}
-            placeholder="House, street, block"
+            placeholder={t("House, street, block")}
             className="field"
           />
         </label>
 
         <fieldset className="sm:col-span-2">
-          <legend className="mb-2 font-semibold">Water needed (gallons)</legend>
+          <legend className="mb-2 font-semibold">{t("Water needed (gallons)")}</legend>
           <div className="grid grid-cols-4 gap-2">
             {GALLONS.map((size) => (
               <label key={size} className="choice py-3">
@@ -146,16 +151,16 @@ export default function TankerForm() {
 
         {error && (
           <p role="alert" className="alert sm:col-span-2">
-            {error}
+            {t(error)}
           </p>
         )}
 
         <div className="sm:col-span-2">
           <button type="submit" disabled={sending} className="btn btn-main w-full py-3.5 text-lg">
-            {sending ? "Sending…" : "Join the queue"}
+            {t(sending ? "Sending…" : "Join the queue")}
           </button>
           <p className="mt-2 text-center text-xs text-ink/70">
-            Your name, number and address are not shown to the public.
+            {t("Your name, number and address are not shown to the public.")}
           </p>
         </div>
       </form>

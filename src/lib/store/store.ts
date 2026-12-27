@@ -34,6 +34,7 @@ export function buildReport(input: NewReport, hasPhoto: boolean): Report {
     hasPhoto,
     urgency: null,
     urgencyReason: null,
+    urgencyReasonUr: null,
     affected: 0,
     createdAt: input.createdAt ?? Date.now(),
     isDemo: input.isDemo ?? false,

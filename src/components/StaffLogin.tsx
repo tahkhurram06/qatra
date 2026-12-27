@@ -31,7 +31,7 @@ export default function StaffLogin({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-md p-4 pt-10 lg:pt-20">
+    <form onSubmit={submit} dir="ltr" lang="en" data-english className="mx-auto max-w-md p-4 pt-10 lg:pt-20">
       <div className="card space-y-5 p-6 lg:p-8">
         <span className="flex size-14 items-center justify-center rounded-2xl bg-navy text-water">
           <Icon name="staff" className="size-7" />

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { findFloodWarnings } from "@/lib/flood-warnings";
+import { useT } from "@/lib/i18n";
 import { STATUS, timeAgo } from "@/lib/labels";
 import type { RainOutlook } from "@/lib/rain";
 import type { ReportStatus, ReportType } from "@/lib/types";
@@ -34,6 +35,7 @@ const linkedReport = () => new URLSearchParams(window.location.search).get("repo
 const never = () => () => {};
 
 export default function LiveMap() {
+  const t = useT();
   const { reports, now, failed, refresh } = useReports();
   const { data: rain } = usePoll<RainOutlook>("/api/rain", 15 * 60_000);
   const linkedId = useSyncExternalStore(never, linkedReport, () => null);
@@ -91,7 +93,7 @@ export default function LiveMap() {
             <button
               type="button"
               onClick={showWarning}
-              className="flex w-full animate-rise items-center gap-3 rounded-2xl bg-status-new p-3 text-left text-white shadow-lg transition-transform hover:-translate-y-0.5"
+              className="flex w-full animate-rise items-center gap-3 rounded-2xl bg-status-new p-3 text-start text-white shadow-lg transition-transform hover:-translate-y-0.5"
             >
               <span className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
                 <span className="absolute inset-0 animate-ring rounded-xl border-2 border-white" aria-hidden="true" />
@@ -99,11 +101,14 @@ export default function LiveMap() {
               </span>
               <span>
                 <span className="block font-bold">
-                  Flood warning{warnings.length > 1 && ` in ${warnings.length} areas`}
+                  {warnings.length > 1 ? t("Flood warning in {n} areas", { n: warnings.length }) : t("Flood warning")}
                 </span>
                 <span className="block text-sm">
-                  {warning.count} flood reports close together, latest {timeAgo(warning.latest, now)}
-                  {warning.includesDemo && " (demo data)"}. Tap to see the area.
+                  {t("{n} flood reports close together, latest {ago}", {
+                    n: warning.count,
+                    ago: timeAgo(warning.latest, now, t),
+                  })}
+                  {warning.includesDemo && " " + t("(demo data)")}. {t("Tap to see the area.")}
                 </span>
               </span>
             </button>
@@ -126,14 +131,14 @@ export default function LiveMap() {
           <Hero raining={!!rain && rain.level !== "none"} />
           {rain && <RainCard rain={rain} />}
 
-          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Filter by status">
+          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={t("Filter by status")}>
             {STATUSES.map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={status === value}
                 onClick={() => setStatus(status === value ? null : value)}
-                className={`rounded-xl border p-3 text-left transition-colors ${
+                className={`rounded-xl border p-3 text-start transition-colors ${
                   status === value ? "border-accent bg-foam" : "border-ink/15 hover:border-ink/40"
                 }`}
               >
@@ -142,7 +147,7 @@ export default function LiveMap() {
                 </span>
                 <span className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
                   <span className="size-2.5 rounded-full" style={{ background: STATUS[value].color }} />
-                  {STATUS[value].label}
+                  {t(STATUS[value].label)}
                 </span>
               </button>
             ))}
@@ -150,14 +155,14 @@ export default function LiveMap() {
 
           <div className="mt-6 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-xl font-bold">
-              Latest reports
+              {t("Latest reports")}
               {reports && !failed && (
-                <span className="relative size-2.5 rounded-full bg-status-fixed" title="Updates on its own">
+                <span className="relative size-2.5 rounded-full bg-status-fixed" title={t("Updates on its own")}>
                   <span className="absolute inset-0 animate-ping rounded-full bg-status-fixed" />
                 </span>
               )}
             </h2>
-            <div className="flex rounded-lg bg-mist p-1" role="group" aria-label="Filter by type">
+            <div className="flex rounded-lg bg-mist p-1" role="group" aria-label={t("Filter by type")}>
               {TYPES.map((option) => (
                 <button
                   key={option.value}
@@ -168,14 +173,14 @@ export default function LiveMap() {
                     type === option.value ? "bg-surface shadow-sm" : "text-ink/70 hover:text-ink"
                   }`}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
           </div>
           {message && (
             <p role="status" className="mt-3 rounded-xl bg-mist p-3 text-sm">
-              {message}
+              {t(message)}
             </p>
           )}
           <div className="mt-2">

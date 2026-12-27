@@ -18,8 +18,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#072b3f" };
 
-// Runs before the first paint, so a dark page never flashes white.
-const SET_THEME = `(function(){try{var t=localStorage.getItem("qatra-theme");if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()`;
+// Runs before the first paint, so a dark page never flashes white and an
+// Urdu page never starts left to right.
+const SET_THEME = `(function(){try{var t=localStorage.getItem("qatra-theme");if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");if(localStorage.getItem("qatra-lang")==="ur"){document.documentElement.lang="ur";document.documentElement.dir="rtl"}}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
