@@ -11,8 +11,13 @@ import {
 } from "@/lib/tanker-rules";
 import { usePoll } from "@/lib/use-poll";
 import { saveTicket } from "@/lib/use-ticket";
+import Icon from "./Icon";
 
-const FIELD = "mt-1 w-full rounded-xl border-2 border-navy/15 bg-white p-3";
+const STEPS = [
+  "Fill in the form to join the queue.",
+  "See your place move up on this page.",
+  "Staff call your number and send the tanker.",
+];
 
 export default function TankerForm() {
   const queue = usePoll<{ waiting: number }>("/api/tankers");
@@ -49,102 +54,111 @@ export default function TankerForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-md space-y-4 p-4">
-      <div>
-        <h1 className="text-2xl font-bold">Request a water tanker</h1>
-        {queue.data && (
-          <p className="mt-1 text-navy/70">
-            {queue.data.waiting === 0
-              ? "No one is waiting right now."
-              : `${queue.data.waiting} ${queue.data.waiting === 1 ? "request" : "requests"} in the queue now.`}
+    <div className="mx-auto grid max-w-5xl items-start gap-4 p-4 pb-8 lg:grid-cols-[2fr_3fr] lg:gap-6 lg:p-8">
+      <section className="rounded-2xl bg-navy p-6 text-white lg:p-8">
+        <Icon name="truck" className="size-10 text-water" />
+        <h1 className="mt-3 text-3xl font-bold lg:text-4xl">Request a water tanker</h1>
+        <div className="mt-6 flex items-end gap-3">
+          <span className="font-display text-6xl font-bold leading-none text-water">
+            {queue.data ? queue.data.waiting : "–"}
+          </span>
+          <span className="pb-1 text-white/80">
+            {queue.data?.waiting === 1 ? "request" : "requests"}
+            <br />
+            in the queue now
+          </span>
+        </div>
+        <ol className="mt-6 hidden space-y-3 border-t border-white/15 pt-6 text-white/85 sm:block">
+          {STEPS.map((step, index) => (
+            <li key={step} className="flex gap-3">
+              <span className="font-display font-bold text-water">{index + 1}</span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <form onSubmit={submit} className="card grid gap-4 p-5 sm:grid-cols-2 lg:p-8">
+        <label className="block font-semibold">
+          Name
+          <input name="name" required maxLength={MAX_NAME} autoComplete="name" className="field" />
+        </label>
+
+        <label className="block font-semibold">
+          Phone number
+          <input
+            name="phone"
+            type="tel"
+            required
+            maxLength={20}
+            autoComplete="tel"
+            placeholder="0300 1234567"
+            className="field"
+          />
+        </label>
+
+        <label className="block font-semibold sm:col-span-2">
+          Area
+          <input
+            name="area"
+            required
+            maxLength={MAX_AREA}
+            list="areas"
+            placeholder="For example: Naya Nazimabad"
+            className="field"
+          />
+          <datalist id="areas">
+            {AREAS.map((area) => (
+              <option key={area} value={area} />
+            ))}
+          </datalist>
+        </label>
+
+        <label className="block font-semibold sm:col-span-2">
+          Address
+          <textarea
+            name="address"
+            required
+            maxLength={MAX_ADDRESS}
+            rows={2}
+            placeholder="House, street, block"
+            className="field"
+          />
+        </label>
+
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-2 font-semibold">Water needed (gallons)</legend>
+          <div className="grid grid-cols-4 gap-2">
+            {GALLONS.map((size) => (
+              <label key={size} className="choice py-3">
+                <input
+                  type="radio"
+                  name="size"
+                  checked={gallons === size}
+                  onChange={() => setGallons(size)}
+                  className="sr-only"
+                />
+                {size.toLocaleString("en-US")}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {error && (
+          <p role="alert" className="alert sm:col-span-2">
+            {error}
           </p>
         )}
-      </div>
 
-      <label className="block font-semibold">
-        Name
-        <input name="name" required maxLength={MAX_NAME} autoComplete="name" className={`${FIELD} font-normal`} />
-      </label>
-
-      <label className="block font-semibold">
-        Phone number
-        <input
-          name="phone"
-          type="tel"
-          required
-          maxLength={20}
-          autoComplete="tel"
-          placeholder="0300 1234567"
-          className={`${FIELD} font-normal`}
-        />
-      </label>
-
-      <label className="block font-semibold">
-        Area
-        <input
-          name="area"
-          required
-          maxLength={MAX_AREA}
-          list="areas"
-          placeholder="For example: Naya Nazimabad"
-          className={`${FIELD} font-normal`}
-        />
-        <datalist id="areas">
-          {AREAS.map((area) => (
-            <option key={area} value={area} />
-          ))}
-        </datalist>
-      </label>
-
-      <label className="block font-semibold">
-        Address
-        <textarea
-          name="address"
-          required
-          maxLength={MAX_ADDRESS}
-          rows={2}
-          placeholder="House, street, block"
-          className={`${FIELD} font-normal`}
-        />
-      </label>
-
-      <fieldset>
-        <legend className="mb-2 font-semibold">Water needed (gallons)</legend>
-        <div className="grid grid-cols-4 gap-2">
-          {GALLONS.map((size) => (
-            <label
-              key={size}
-              className="cursor-pointer rounded-xl border-2 border-navy/15 bg-white py-2.5 text-center font-medium has-checked:border-navy has-checked:bg-water/20 has-focus-visible:outline-2"
-            >
-              <input
-                type="radio"
-                name="size"
-                checked={gallons === size}
-                onChange={() => setGallons(size)}
-                className="sr-only"
-              />
-              {size.toLocaleString("en-US")}
-            </label>
-          ))}
+        <div className="sm:col-span-2">
+          <button type="submit" disabled={sending} className="btn btn-main w-full py-3.5 text-lg">
+            {sending ? "Sending…" : "Join the queue"}
+          </button>
+          <p className="mt-2 text-center text-xs text-ink/70">
+            Your name, number and address are not shown to the public.
+          </p>
         </div>
-      </fieldset>
-
-      {error && (
-        <p role="alert" className="rounded-xl bg-status-new/10 p-3 text-sm text-status-new">
-          {error}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={sending}
-        className="w-full rounded-full bg-navy py-3 font-semibold text-white disabled:opacity-40"
-      >
-        {sending ? "Sending…" : "Join the queue"}
-      </button>
-      <p className="text-center text-xs text-navy/60">
-        Your name, number and address are not shown to the public.
-      </p>
-    </form>
+      </form>
+    </div>
   );
 }

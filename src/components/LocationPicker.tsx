@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { KARACHI_CENTER } from "@/lib/report-rules";
+import { KARACHI_CENTER, MAP_LIMITS } from "@/lib/report-rules";
 
 export interface Point {
   lat: number;
@@ -33,8 +33,11 @@ export default function LocationPicker(props: {
     <MapContainer
       center={[KARACHI_CENTER.lat, KARACHI_CENTER.lng]}
       zoom={11}
+      minZoom={10}
+      maxBounds={MAP_LIMITS}
+      maxBoundsViscosity={1}
       scrollWheelZoom={false}
-      className="h-52 w-full rounded-xl"
+      className="isolate h-60 w-full rounded-xl lg:h-96"
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -43,8 +46,8 @@ export default function LocationPicker(props: {
       {props.point && (
         <CircleMarker
           center={[props.point.lat, props.point.lng]}
-          radius={9}
-          pathOptions={{ color: "#fff", weight: 3, fillColor: "#13245c", fillOpacity: 1 }}
+          radius={11}
+          pathOptions={{ color: "#fff", weight: 3, fillColor: "#0a5f8c", fillOpacity: 1 }}
         />
       )}
       <Controls {...props} />

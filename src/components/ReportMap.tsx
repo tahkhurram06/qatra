@@ -1,11 +1,21 @@
 "use client";
 
+import { divIcon, type DivIcon } from "leaflet";
 import { useEffect } from "react";
-import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import {
+  Circle,
+  MapContainer,
+  Marker,
+  TileLayer,
+  Tooltip,
+  useMap,
+  useMapEvents,
+  ZoomControl,
+} from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import type { FloodWarning } from "@/lib/flood-warnings";
 import { STATUS, TYPE_LABEL } from "@/lib/labels";
-import { KARACHI_CENTER } from "@/lib/report-rules";
+import { KARACHI_CENTER, MAP_LIMITS } from "@/lib/report-rules";
 import type { Report } from "@/lib/types";
 
 /** A place to move the map to. A new object moves it again. */
@@ -22,8 +32,38 @@ interface Props {
   onSelect: (id: string | null) => void;
 }
 
-// Drawn in this order, so new problems sit on top of fixed ones.
-const ORDER = { fixed: 0, in_progress: 1, new: 2 };
+// New problems sit on top of fixed ones.
+const LAYER = { fixed: 0, in_progress: 1000, new: 2000 };
+
+const GLYPH = {
+  flood:
+    "M10 17.500c1.200 0 1.200-1 2.400-1s1.200 1 2.400 1 1.200-1 2.400-1 1.200 1 2.400 1 1.200-1 2.400-1M10 21.500c1.200 0 1.200-1 2.400-1s1.200 1 2.400 1 1.200-1 2.400-1 1.200 1 2.400 1 1.200-1 2.400-1M12 13.500l4-3 4 3",
+  leak: "M16 11.500c2.700 3.200 4 5.200 4 7a4 4 0 0 1-8 0c0-1.800 1.300-3.800 4-7Z",
+};
+
+// Kept for reuse: a new icon object would redraw the pin at every refresh.
+const icons = new Map<string, DivIcon>();
+
+function pin(report: Report, label: string, selected: boolean) {
+  const urgent = report.status === "new" && (report.urgency ?? 0) >= 4;
+  const key = [label, urgent, selected].join();
+  const saved = icons.get(key);
+  if (saved) return saved;
+
+  const ink = report.status === "in_progress" ? "#072b3f" : "#fff";
+  const icon = divIcon({
+    className: "",
+    iconSize: [34, 42],
+    iconAnchor: [17, 41],
+    tooltipAnchor: [0, -38],
+    html: `<div class="pin-drop"><div class="pin ${selected ? "pin-selected" : ""} ${urgent ? "pin-urgent" : ""}"><svg viewBox="0 0 32 40">
+      <path d="M16 38.500C24.500 29.500 30 23 30 16a14 14 0 1 0-28 0c0 7 5.500 13.500 14 22.500Z" fill="${STATUS[report.status].color}" stroke="#fff" stroke-width="2.5"/>
+      <path d="${GLYPH[report.type]}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg><span class="sr-only">${label}</span></div></div>`,
+  });
+  icons.set(key, icon);
+  return icon;
+}
 
 function Controls({ focus, selected, onSelect }: Pick<Props, "focus" | "selected" | "onSelect">) {
   const map = useMap();
@@ -35,61 +75,54 @@ function Controls({ focus, selected, onSelect }: Pick<Props, "focus" | "selected
 
   const lat = selected?.lat;
   const lng = selected?.lng;
-
-  // Move the chosen pin into the part of the map the details panel leaves free.
   useEffect(() => {
     if (lat === undefined || lng === undefined) return;
-    map.panInside([lat, lng], {
-      paddingTopLeft: [30, 30],
-      paddingBottomRight: [30, map.getSize().y * 0.75],
-    });
+    map.setView([lat, lng], Math.max(map.getZoom(), 14));
   }, [map, lat, lng]);
 
   return null;
 }
 
 export default function ReportMap({ reports, warnings, focus, selected, onSelect }: Props) {
-  const sorted = [...reports].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
-
   return (
     <MapContainer
       center={[KARACHI_CENTER.lat, KARACHI_CENTER.lng]}
       zoom={11}
+      minZoom={10}
+      maxBounds={MAP_LIMITS}
+      maxBoundsViscosity={1}
+      zoomControl={false}
       className="h-full w-full"
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      <ZoomControl position="bottomright" />
       {warnings.map((warning) => (
         <Circle
           key={`${warning.lat},${warning.lng}`}
           center={[warning.lat, warning.lng]}
           radius={warning.radius}
           interactive={false}
-          pathOptions={{ color: STATUS.new.color, weight: 2, fillOpacity: 0.12 }}
+          pathOptions={{ color: STATUS.new.color, weight: 2, dashArray: "6 6", fillOpacity: 0.14 }}
         />
       ))}
-      {sorted.map((report) => (
-        <CircleMarker
-          // Status is in the key so a pin is redrawn on top when it changes.
-          key={`${report.id}-${report.status}`}
-          center={[report.lat, report.lng]}
-          radius={selected?.id === report.id ? 14 : 10}
-          pathOptions={{
-            color: selected?.id === report.id ? "#13245c" : "#fff",
-            weight: 3,
-            fillColor: STATUS[report.status].color,
-            fillOpacity: 1,
-          }}
-          bubblingMouseEvents={false}
-          eventHandlers={{ click: () => onSelect(report.id) }}
-        >
-          <Tooltip>
-            {TYPE_LABEL[report.type]} · {STATUS[report.status].label}
-          </Tooltip>
-        </CircleMarker>
-      ))}
+      {reports.map((report) => {
+        const label = `${TYPE_LABEL[report.type]}, ${STATUS[report.status].label.toLowerCase()}`;
+        const active = selected?.id === report.id;
+        return (
+          <Marker
+            key={report.id}
+            position={[report.lat, report.lng]}
+            icon={pin(report, label, active)}
+            zIndexOffset={active ? 5000 : LAYER[report.status]}
+            eventHandlers={{ click: () => onSelect(report.id) }}
+          >
+            <Tooltip direction="top">{label}</Tooltip>
+          </Marker>
+        );
+      })}
       <Controls focus={focus} selected={selected} onSelect={onSelect} />
     </MapContainer>
   );

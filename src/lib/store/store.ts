@@ -15,6 +15,8 @@ export interface Store {
   createReport(input: NewReport, photo: string | null): Promise<Report>;
   getPhoto(reportId: string): Promise<string | null>;
   updateReport(id: string, patch: ReportPatch): Promise<Report | null>;
+  /** Counts each device once. Returns the new total, or null if there is no such report. */
+  confirmReport(id: string, device: string): Promise<number | null>;
   /** Oldest first, so list order is queue order. */
   listTankers(): Promise<TankerRequest[]>;
   createTanker(input: NewTankerRequest): Promise<TankerRequest>;
@@ -23,7 +25,7 @@ export interface Store {
 
 export function buildReport(input: NewReport, hasPhoto: boolean): Report {
   return {
-    id: crypto.randomUUID(),
+    id: input.id ?? crypto.randomUUID(),
     type: input.type,
     status: "new",
     lat: input.lat,
@@ -32,7 +34,8 @@ export function buildReport(input: NewReport, hasPhoto: boolean): Report {
     hasPhoto,
     urgency: null,
     urgencyReason: null,
-    createdAt: Date.now(),
+    affected: 0,
+    createdAt: input.createdAt ?? Date.now(),
     isDemo: input.isDemo ?? false,
   };
 }

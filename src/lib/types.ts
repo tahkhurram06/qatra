@@ -1,6 +1,7 @@
 export type ReportType = "leak" | "flood";
 export type ReportStatus = "new" | "in_progress" | "fixed";
-export type TankerStatus = "waiting" | "delivered" | "cancelled";
+/** "cancelled" is by the resident, "declined" by staff. */
+export type TankerStatus = "waiting" | "on_the_way" | "delivered" | "cancelled" | "declined";
 
 export interface Report {
   id: string;
@@ -13,6 +14,8 @@ export interface Report {
   /** 1 (minor) to 5 (dangerous), set by Gemini. null until rated. */
   urgency: number | null;
   urgencyReason: string | null;
+  /** How many other people said it affects them too. */
+  affected: number;
   createdAt: number;
   /** Sample data is always marked so it is never mistaken for a real report. */
   isDemo: boolean;
@@ -31,7 +34,8 @@ export interface TankerRequest {
 }
 
 export type NewReport = Pick<Report, "type" | "lat" | "lng" | "note"> &
-  Partial<Pick<Report, "isDemo">>;
+  // id and createdAt are set by a phone that saved the report while offline.
+  Partial<Pick<Report, "isDemo" | "id" | "createdAt">>;
 
 export type ReportPatch = Partial<
   Pick<Report, "status" | "urgency" | "urgencyReason">

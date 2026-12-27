@@ -14,8 +14,11 @@ interface State<T> {
   signedOut: boolean;
 }
 
-/** Loads JSON and refreshes it every few seconds while the page is visible. */
-export function usePoll<T>(url: string, everyMs = 5000) {
+/**
+ * Loads JSON and refreshes it every few seconds while the page is visible,
+ * or also while it is hidden if `whileHidden` is set.
+ */
+export function usePoll<T>(url: string, everyMs = 5000, whileHidden = false) {
   const [state, setState] = useState<State<T>>({
     data: null,
     now: 0,
@@ -46,7 +49,9 @@ export function usePoll<T>(url: string, everyMs = 5000) {
           if (!response.ok) throw new Error(`Status ${response.status}`);
           const data: T = await response.json();
           if (!stopped) {
-            setState({ data, now: Date.now(), failed: false, missing: false, signedOut: false });
+            // An old copy kept for offline use counts as a failed refresh.
+            const failed = response.headers.has("x-saved-copy");
+            setState({ data, now: Date.now(), failed, missing: false, signedOut: false });
           }
         }
       } catch {
@@ -58,7 +63,7 @@ export function usePoll<T>(url: string, everyMs = 5000) {
     }
 
     function schedule() {
-      timer = setTimeout(() => (document.hidden ? schedule() : load()), everyMs);
+      timer = setTimeout(() => (document.hidden && !whileHidden ? schedule() : load()), everyMs);
     }
 
     const onVisible = () => {
@@ -72,7 +77,7 @@ export function usePoll<T>(url: string, everyMs = 5000) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [url, everyMs, round]);
+  }, [url, everyMs, whileHidden, round]);
 
   return { ...state, refresh };
 }

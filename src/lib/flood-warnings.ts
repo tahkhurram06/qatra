@@ -1,3 +1,4 @@
+import { distance } from "./geo";
 import type { Report } from "./types";
 
 /** How many flood reports, how close and how recent, make a warning. */
@@ -13,14 +14,6 @@ export interface FloodWarning {
   count: number;
   latest: number;
   includesDemo: boolean;
-}
-
-/** Metres between two points; accurate enough across one city. */
-function distance(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const rad = Math.PI / 180;
-  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
-  const y = (b.lat - a.lat) * rad;
-  return Math.hypot(x, y) * 6_371_000;
 }
 
 /** Groups of open, recent flood reports near each other, biggest first. */

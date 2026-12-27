@@ -7,15 +7,16 @@ function fail(status: number, error: string) {
   return Response.json({ error }, { status });
 }
 
-/** Mark a tanker delivered or cancelled, or put it back in the queue. */
+const STATUSES = ["waiting", "on_the_way", "delivered", "declined"] as const;
+
+/** Send a tanker, mark it delivered or cancelled, or put it back in the queue. */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/staff/tankers/[id]">) {
   if (!(await isStaff())) return fail(401, "Please sign in.");
 
   const { id } = await ctx.params;
-  const status = (await request.json().catch(() => null))?.status;
-  if (status !== "waiting" && status !== "delivered" && status !== "cancelled") {
-    return fail(400, "Unknown status.");
-  }
+  const body = await request.json().catch(() => null);
+  const status = STATUSES.find((value) => value === body?.status);
+  if (!status) return fail(400, "Unknown status.");
 
   try {
     const tanker = ID.test(id) ? await getStore().updateTanker(id, status) : null;

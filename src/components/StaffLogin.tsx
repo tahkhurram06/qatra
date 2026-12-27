@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Icon from "./Icon";
 
 export default function StaffLogin({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -30,31 +31,37 @@ export default function StaffLogin({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-sm space-y-4 p-4 pt-10">
-      <h1 className="text-2xl font-bold">Staff sign-in</h1>
-      <label className="block font-semibold">
-        Password
-        <input
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="mt-1 w-full rounded-xl border-2 border-navy/15 bg-white p-3 font-normal"
-        />
-      </label>
-      {error && (
-        <p role="alert" className="rounded-xl bg-status-new/10 p-3 text-sm text-status-new">
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full rounded-full bg-navy py-3 font-semibold text-white disabled:opacity-40"
-      >
-        {busy ? "Checking…" : "Sign in"}
-      </button>
+    <form onSubmit={submit} className="mx-auto max-w-md p-4 pt-10 lg:pt-20">
+      <div className="card space-y-5 p-6 lg:p-8">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-navy text-water">
+          <Icon name="staff" className="size-7" />
+        </span>
+        <div>
+          <h1 className="text-3xl font-bold">Staff sign-in</h1>
+          <p className="mt-1 text-ink/75">
+            For the team that fixes problems and sends tankers. Reporting a problem needs no account.
+          </p>
+        </div>
+        <label className="block font-semibold">
+          Password
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="field"
+          />
+        </label>
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="btn btn-main w-full">
+          {busy ? "Checking…" : "Sign in"}
+        </button>
+      </div>
     </form>
   );
 }

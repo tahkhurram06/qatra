@@ -36,12 +36,23 @@ const SCHEMA = `
     area text not null,
     address text not null,
     gallons integer not null,
-    status text not null check (status in ('waiting', 'delivered', 'cancelled')),
+    status text not null,
     created_at timestamptz not null,
     is_demo boolean not null default false
   );
   create index if not exists tankers_created_at on tankers (created_at);
+  -- Replaced each time, so older databases learn the newer statuses.
+  alter table tankers drop constraint if exists tankers_status_check;
+  alter table tankers add constraint tankers_status_check
+    check (status in ('waiting', 'on_the_way', 'delivered', 'cancelled', 'declined'));
 
+  create table if not exists confirmations (
+    report_id text not null references reports (id) on delete cascade,
+    device text not null,
+    primary key (report_id, device)
+  );
+
+  alter table confirmations enable row level security;
   alter table reports enable row level security;
   alter table photos enable row level security;
   alter table tankers enable row level security;
@@ -51,7 +62,8 @@ const SCHEMA = `
 const MILLIS = `(extract(epoch from created_at) * 1000)::float8 as "createdAt"`;
 
 const REPORT = `id, type, status, lat, lng, note, has_photo as "hasPhoto", urgency,
-  urgency_reason as "urgencyReason", ${MILLIS}, is_demo as "isDemo"`;
+  urgency_reason as "urgencyReason", ${MILLIS}, is_demo as "isDemo",
+  (select count(*)::int from confirmations where report_id = reports.id) as affected`;
 
 const TANKER = `id, name, phone, area, address, gallons, status, ${MILLIS}, is_demo as "isDemo"`;
 
@@ -71,11 +83,18 @@ export function createPostgresStore(url: string): Store {
   // A dropped idle connection must not stop the server; the next query reconnects.
   pool.on("error", (error) => console.error("Database connection lost:", error.message));
 
-  // Creates the tables the first time, so no SQL has to be run by hand.
+  // Creates or updates the tables, so no SQL has to be run by hand. It looks for
+  // the newest change, so databases from an earlier version are brought up to date.
   let ready: Promise<void> | null = null;
   function prepare() {
     ready ??= (async () => {
-      const found = await pool.query("select to_regclass('tankers') is not null as yes");
+      const found = await pool.query(
+        `select to_regclass('confirmations') is not null and exists (
+           select 1 from pg_constraint
+           where conrelid = to_regclass('tankers') and conname = 'tankers_status_check'
+             and pg_get_constraintdef(oid) like '%on_the_way%'
+         ) as yes`,
+      );
       if (!found.rows[0].yes) await pool.query(SCHEMA);
     })().catch((error) => {
       ready = null;
@@ -128,6 +147,17 @@ export function createPostgresStore(url: string): Store {
         [id, ...changes.map(([key]) => patch[key as keyof typeof patch])],
       );
       return rows[0] ?? null;
+    },
+
+    async confirmReport(id, device) {
+      await query(
+        `insert into confirmations (report_id, device)
+         select id, $2::text from reports where id = $1
+         on conflict do nothing`,
+        [id, device],
+      );
+      const rows = await query<Report>(`select ${REPORT} from reports where id = $1`, [id]);
+      return rows[0]?.affected ?? null;
     },
 
     listTankers: () => query<TankerRequest>(`select ${TANKER} from tankers order by created_at`),

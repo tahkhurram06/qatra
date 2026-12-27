@@ -4,19 +4,31 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { compressPhoto } from "@/lib/compress-photo";
+import { distance } from "@/lib/geo";
+import { timeAgo, TYPE_LABEL } from "@/lib/labels";
+import { sendOrSave } from "@/lib/outbox";
 import { isInKarachi, MAX_NOTE } from "@/lib/report-rules";
 import type { ReportType } from "@/lib/types";
+import { confirmReport } from "@/lib/use-confirmed";
+import { useOnline } from "@/lib/use-online";
+import { useReports } from "@/lib/use-reports";
+import Icon from "./Icon";
 import type { Point } from "./LocationPicker";
 
 // Leaflet needs the browser, so it is not rendered on the server.
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
   ssr: false,
-  loading: () => <div className="h-52 rounded-xl bg-water/10" />,
+  loading: () => <div className="h-60 rounded-xl bg-water/10 lg:h-96" />,
 });
 
-const TYPES: { value: ReportType; label: string }[] = [
-  { value: "flood", label: "Flooded street" },
-  { value: "leak", label: "Water leak" },
+/** Reports of the same kind this close are probably the same problem. */
+const SAME_PLACE_M = 150;
+/** Laptops without GPS can be kilometres off. */
+const ROUGH_M = 300;
+
+const TYPES: { value: ReportType; label: string; hint: string }[] = [
+  { value: "flood", label: "Flooded street", hint: "Rain or drain water on the road" },
+  { value: "leak", label: "Water leak", hint: "Broken pipe, valve or line" },
 ];
 
 export default function ReportForm() {
@@ -28,7 +40,10 @@ export default function ReportForm() {
   const [locationMessage, setLocationMessage] = useState("");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  /** The new report, or the existing one that was confirmed instead. */
+  const [sent, setSent] = useState<{ id: string; how: "sent" | "confirmed" | "saved" } | null>(null);
+  const online = useOnline();
+  const { reports, now } = useReports();
   const [error, setError] = useState("");
   // Lets a tap on the map overrule a GPS answer that arrives later.
   const gpsRequest = useRef(0);
@@ -47,13 +62,36 @@ export default function ReportForm() {
     }
   }
 
-  function choosePoint(next: Point) {
+  const nearby =
+    type && point
+      ? (reports ?? [])
+          .filter((r) => r.type === type && r.status !== "fixed")
+          .map((report) => ({ report, metres: distance(point, report) }))
+          .filter((r) => r.metres <= SAME_PLACE_M)
+          .sort((a, b) => a.metres - b.metres)[0]
+      : undefined;
+
+  async function confirmNearby(id: string) {
+    setSending(true);
+    const problem = await confirmReport(id);
+    setError(problem ?? "");
+    if (!problem) setSent({ id, how: "confirmed" });
+    setSending(false);
+  }
+
+  function choosePoint(next: Point, accuracy = 0) {
     if (!isInKarachi(next.lat, next.lng)) {
       setLocationMessage("That spot is outside Karachi. Tap the right place on the map.");
       return;
     }
     setPoint(next);
-    setLocationMessage("Pin set. Tap the map to move it.");
+    setLocationMessage(
+      accuracy > ROUGH_M
+        ? `This is a rough guess: it could be ${
+            accuracy < 1000 ? `${Math.round(accuracy / 100) * 100} m` : `${Math.round(accuracy / 1000)} km`
+          } off. Tap the exact spot on the map.`
+        : "Pin set. Tap the map to move it.",
+    );
   }
 
   function tapMap(next: Point) {
@@ -74,14 +112,15 @@ export default function ReportForm() {
       ({ coords }) => {
         if (request !== gpsRequest.current) return;
         setLocating(false);
-        choosePoint({ lat: coords.latitude, lng: coords.longitude });
+        choosePoint({ lat: coords.latitude, lng: coords.longitude }, coords.accuracy);
       },
       () => {
         if (request !== gpsRequest.current) return;
         setLocating(false);
         setLocationMessage("Couldn't get your location. Tap your spot on the map.");
       },
-      { enableHighAccuracy: true, timeout: 10_000 },
+      // Without internet, a phone takes longer to find itself.
+      { enableHighAccuracy: true, timeout: 25_000 },
     );
   }
 
@@ -90,20 +129,21 @@ export default function ReportForm() {
     if (!type || !photo || !point || sending) return;
     setSending(true);
     setError("");
+    const id = crypto.randomUUID();
     try {
-      const response = await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, photo, note, lat: point.lat, lng: point.lng }),
+      const result = await sendOrSave({
+        id,
+        type,
+        photo,
+        note,
+        lat: point.lat,
+        lng: point.lng,
+        takenAt: Date.now(),
       });
-      if (response.ok) {
-        setSent(true);
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error ?? "Your report could not be saved. Please try again.");
-      }
+      if (result.status === "rejected") setError(result.error);
+      else setSent({ id, how: result.status });
     } catch {
-      setError("No connection. Check your internet and send again.");
+      setError("No connection, and this phone could not save the report. Send again later.");
     } finally {
       setSending(false);
     }
@@ -115,27 +155,49 @@ export default function ReportForm() {
     setPoint(null);
     setLocationMessage("");
     setNote("");
-    setSent(false);
+    setSent(null);
   }
 
   if (sent) {
     return (
-      <section className="mx-auto max-w-md p-4 text-center" role="status">
-        <p className="mx-auto mt-8 flex size-16 items-center justify-center rounded-full bg-status-fixed text-3xl text-white">
-          ✓
-        </p>
-        <h1 className="mt-4 text-2xl font-bold">Report sent</h1>
-        <p className="mt-1 text-navy/70">Thank you. It has been saved as a new report.</p>
-        <button
-          type="button"
-          onClick={reset}
-          className="mt-6 w-full rounded-full bg-navy py-3 font-semibold text-white"
-        >
-          Report another
-        </button>
-        <Link href="/" className="mt-3 block py-2 font-medium underline">
-          Back to map
-        </Link>
+      <section className="mx-auto max-w-md p-4 pt-10 lg:pt-20" role="status">
+        <div className="card p-8 text-center">
+          <div className="relative mx-auto h-32 w-28" aria-hidden="true">
+            <span className="success-ring absolute inset-x-0 bottom-0 h-10 rounded-[50%] border-3 border-water" />
+            <svg viewBox="0 0 24 24" className="success-drop absolute inset-0 m-auto size-28">
+              <path d="M12 2c4 4.800 7 8.800 7 12.500a7 7 0 0 1-14 0C5 10.800 8 6.800 12 2Z" className="fill-water" />
+              <path
+                d="m8.800 14.500 2.400 2.400 4.200-4.600"
+                className="animate-draw fill-none stroke-white"
+                strokeWidth="1.800"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="24"
+              />
+            </svg>
+          </div>
+          <h1 className="mt-4 text-3xl font-bold">
+            {sent.how === "confirmed" && "You're counted"}
+            {sent.how === "sent" && "Report sent"}
+            {sent.how === "saved" && "Saved on your phone"}
+          </h1>
+          <p className="mt-2 text-ink/75">
+            {sent.how === "confirmed" && "Staff can now see that this problem affects more people."}
+            {sent.how === "sent" &&
+              "It is on the map as a new report. Gemini's urgency rating usually appears there within a few seconds."}
+            {sent.how === "saved" &&
+              "It has not been sent yet. It sends by itself when the internet returns, while Qatra is open. If you close Qatra, open it again later."}
+          </p>
+          <Link
+            href={sent.how === "saved" ? "/" : `/?report=${sent.id}`}
+            className="btn btn-main mt-6 w-full"
+          >
+            {sent.how === "saved" ? "Back to the map" : "See it on the map"}
+          </Link>
+          <button type="button" onClick={reset} className="btn btn-plain mt-2 w-full">
+            Report another
+          </button>
+        </div>
       </section>
     );
   }
@@ -145,104 +207,137 @@ export default function ReportForm() {
     .join(", ");
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-md space-y-5 p-4">
-      <h1 className="text-2xl font-bold">Report a problem</h1>
+    <form onSubmit={submit} className="mx-auto max-w-5xl p-4 pb-8 lg:p-8">
+      <h1 className="text-3xl font-bold lg:text-4xl">Report a problem</h1>
+      <p className="mt-1 text-ink/75">Three things: what it is, a photo, and where.</p>
 
-      <fieldset>
-        <legend className="mb-2 font-semibold">What is it?</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {TYPES.map((option) => (
-            <label
-              key={option.value}
-              className="cursor-pointer rounded-xl border-2 border-navy/15 bg-white py-3 text-center font-medium has-checked:border-navy has-checked:bg-water/20 has-focus-visible:outline-2"
-            >
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="card space-y-6 p-5 lg:p-6">
+          <fieldset>
+            <legend className="mb-2 font-semibold">What is it?</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {TYPES.map((option) => (
+                <label key={option.value} className="choice p-4">
+                  <input
+                    type="radio"
+                    name="type"
+                    value={option.value}
+                    checked={type === option.value}
+                    onChange={() => setType(option.value)}
+                    className="sr-only"
+                  />
+                  <Icon name={option.value} className="mx-auto size-9 text-accent" />
+                  <span className="mt-2 block font-semibold">{option.label}</span>
+                  <span className="block text-xs font-normal text-ink/70">{option.hint}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div>
+            <h2 className="mb-2 font-sans text-base font-semibold tracking-normal">Photo</h2>
+            <label className="flex min-h-44 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-ink/25 bg-mist transition-colors hover:border-accent has-focus-visible:outline-3 has-focus-visible:outline-water">
+              {photo && !preparing ? (
+                // A local preview, so the Next.js image optimiser is not needed.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="Your photo" className="max-h-72 w-full object-contain" />
+              ) : (
+                <span className="flex flex-col items-center gap-2 p-4 font-medium">
+                  <Icon name="camera" className="size-9 text-accent" />
+                  {preparing ? "Preparing photo…" : "Take or choose a photo"}
+                </span>
+              )}
               <input
-                type="radio"
-                name="type"
-                value={option.value}
-                checked={type === option.value}
-                onChange={() => setType(option.value)}
+                type="file"
+                accept="image/*"
+                disabled={preparing}
+                onChange={(event) => {
+                  choosePhoto(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
                 className="sr-only"
               />
-              {option.label}
             </label>
-          ))}
+            <p className="mt-1.5 text-xs text-ink/70">
+              {photo && "Tap the photo to change it. "}
+              Google Gemini checks the photo to rate how urgent it is.
+            </p>
+          </div>
+
+          <label className="block font-semibold">
+            Details <span className="text-sm font-normal text-ink/70">(optional)</span>
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={MAX_NOTE}
+              rows={3}
+              placeholder="For example: knee-deep water near the main gate"
+              className="field"
+            />
+          </label>
         </div>
-      </fieldset>
 
-      <div>
-        <h2 className="mb-2 font-semibold">Photo</h2>
-        <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-navy/25 bg-white has-focus-visible:outline-2">
-          {photo && !preparing ? (
-            // A local preview, so the Next.js image optimiser is not needed.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Your photo" className="max-h-64 w-full object-contain" />
-          ) : (
-            <span className="text-sm text-navy/60">
-              {preparing ? "Preparing photo…" : "Take or choose a photo"}
-            </span>
+        <div className="card p-5 lg:p-6">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="font-sans text-base font-semibold tracking-normal">Where is it?</h2>
+            <button
+              type="button"
+              onClick={useMyLocation}
+              disabled={locating}
+              className="btn btn-plain px-4 py-2 text-sm"
+            >
+              <Icon name="pin" className="size-4.5" />
+              {locating ? "Finding you…" : "Use my location"}
+            </button>
+          </div>
+          <LocationPicker point={point} onPick={tapMap} />
+          {!online && (
+            <p className="mt-1.5 text-xs font-semibold">
+              The map picture may be blank offline. &quot;Use my location&quot; still works.
+            </p>
           )}
-          <input
-            type="file"
-            accept="image/*"
-            disabled={preparing}
-            onChange={(event) => {
-              choosePhoto(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-            className="sr-only"
-          />
-        </label>
-        <p className="mt-1 text-xs text-navy/60">
-          {photo && "Tap the photo to change it. "}
-          Google Gemini checks the photo to rate how urgent it is.
-        </p>
-      </div>
+          <p className="mt-1.5 text-xs text-ink/70" aria-live="polite">
+            {locationMessage || "Or tap the spot on the map."}
+          </p>
 
-      <div>
-        <h2 className="mb-2 font-semibold">Where is it?</h2>
-        <button
-          type="button"
-          onClick={useMyLocation}
-          disabled={locating}
-          className="mb-2 w-full rounded-full border-2 border-navy bg-white py-2.5 font-semibold disabled:opacity-60"
-        >
-          {locating ? "Finding you…" : "Use my location"}
-        </button>
-        <LocationPicker point={point} onPick={tapMap} />
-        <p className="mt-1 text-xs text-navy/60" aria-live="polite">
-          {locationMessage || "Or tap the spot on the map."}
-        </p>
-      </div>
-
-      <label className="block">
-        <span className="font-semibold">Details</span>
-        <span className="text-sm text-navy/60"> (optional)</span>
-        <textarea
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          maxLength={MAX_NOTE}
-          rows={3}
-          placeholder="For example: knee-deep water near the main gate"
-          className="mt-2 w-full rounded-xl border-2 border-navy/15 bg-white p-3"
-        />
-      </label>
-
-      {error && (
-        <p role="alert" className="rounded-xl bg-status-new/10 p-3 text-sm text-status-new">
-          {error}
-        </p>
-      )}
-
-      <div>
-        <button
-          type="submit"
-          disabled={!!missing || sending || preparing}
-          className="w-full rounded-full bg-navy py-3 font-semibold text-white disabled:opacity-40"
-        >
-          {sending ? "Sending…" : "Send report"}
-        </button>
-        {missing && <p className="mt-2 text-center text-xs text-navy/60">Still needed: {missing}</p>}
+          {nearby && (
+            <div className="mt-4 animate-rise rounded-xl bg-foam p-4" role="status">
+              <p className="font-semibold">
+                {TYPE_LABEL[nearby.report.type]} already reported{" "}
+                {Math.max(10, Math.round(nearby.metres / 10) * 10)} m away
+              </p>
+              <p className="text-sm">
+                {timeAgo(nearby.report.createdAt, now)}
+                {nearby.report.isDemo && " (demo data)"}
+                {nearby.report.note && `: "${nearby.report.note}"`}
+              </p>
+              <button
+                type="button"
+                onClick={() => confirmNearby(nearby.report.id)}
+                disabled={sending}
+                className="btn btn-plain mt-3 px-4 py-2 text-sm"
+              >
+                <Icon name="people" className="size-4.5" />
+                It&apos;s the same one, count me in
+              </button>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="alert mt-4">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={!!missing || sending || preparing}
+            className="btn btn-main mt-5 w-full py-3.5 text-lg"
+          >
+            {sending ? "Sending…" : "Send report"}
+          </button>
+          {missing && (
+            <p className="mt-2 text-center text-sm text-ink/70">Still needed: {missing}</p>
+          )}
+        </div>
       </div>
     </form>
   );

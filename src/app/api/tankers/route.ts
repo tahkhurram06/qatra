@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   try {
     const store = getStore();
     const tankers = await store.listTankers();
-    if (tankers.some((t) => t.status === "waiting" && t.phone === input.phone)) {
+    if (tankers.some((t) => (t.status === "waiting" || t.status === "on_the_way") && t.phone === input.phone)) {
       return fail(409, "This phone number already has a request in the queue.");
     }
     const tanker = await store.createTanker(input);

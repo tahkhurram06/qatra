@@ -10,6 +10,8 @@ import { buildReport, buildTanker, type Store } from "./store";
 interface Data {
   reports: Report[];
   photos: Record<string, string>;
+  /** Report id to the devices that confirmed it. */
+  confirmations?: Record<string, string[]>;
   tankers: TankerRequest[];
 }
 
@@ -47,7 +49,12 @@ export const localStore: Store = {
   kind: "local",
 
   async listReports() {
-    return (await snapshot()).reports.sort((a, b) => b.createdAt - a.createdAt);
+    const data = await snapshot();
+    const reports = data.reports.map((r) => ({
+      ...r,
+      affected: data.confirmations?.[r.id]?.length ?? 0,
+    }));
+    return reports.sort((a, b) => b.createdAt - a.createdAt);
   },
 
   createReport(input, photo) {
@@ -69,6 +76,16 @@ export const localStore: Store = {
       if (!report) return null;
       Object.assign(report, patch);
       return report;
+    });
+  },
+
+  confirmReport(id, device) {
+    return change((data) => {
+      if (!data.reports.some((r) => r.id === id)) return null;
+      data.confirmations ??= {};
+      const devices = (data.confirmations[id] ??= []);
+      if (!devices.includes(device)) devices.push(device);
+      return devices.length;
     });
   },
 

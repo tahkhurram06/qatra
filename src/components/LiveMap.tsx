@@ -1,13 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { findFloodWarnings } from "@/lib/flood-warnings";
 import { STATUS, timeAgo } from "@/lib/labels";
+import type { RainOutlook } from "@/lib/rain";
 import type { ReportStatus, ReportType } from "@/lib/types";
+import { usePoll } from "@/lib/use-poll";
 import { useReports } from "@/lib/use-reports";
+import CountUp from "./CountUp";
+import Hero from "./Hero";
+import Icon from "./Icon";
+import RainCard from "./RainCard";
 import ReportDetails from "./ReportDetails";
+import ReportFeed from "./ReportFeed";
 import type { Focus } from "./ReportMap";
 
 // Leaflet needs the browser, so it is not rendered on the server.
@@ -16,28 +22,32 @@ const ReportMap = dynamic(() => import("./ReportMap"), {
   loading: () => <div className="h-full bg-water/10" />,
 });
 
-const STATUSES: (ReportStatus | "all")[] = ["all", "new", "in_progress", "fixed"];
+const STATUSES: ReportStatus[] = ["new", "in_progress", "fixed"];
 const TYPES: { value: ReportType | "all"; label: string }[] = [
-  { value: "all", label: "All types" },
+  { value: "all", label: "All" },
   { value: "flood", label: "Floods" },
   { value: "leak", label: "Leaks" },
 ];
 
-const chip = (active: boolean) =>
-  `flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-sm ${
-    active ? "border-navy bg-navy text-white" : "border-navy/20 bg-white"
-  }`;
+/** The report in a shared link, such as /?report=123. */
+const linkedReport = () => new URLSearchParams(window.location.search).get("report");
+const never = () => () => {};
 
 export default function LiveMap() {
-  const { reports, now, failed } = useReports();
-  const [status, setStatus] = useState<ReportStatus | "all">("all");
+  const { reports, now, failed, refresh } = useReports();
+  const { data: rain } = usePoll<RainOutlook>("/api/rain", 15 * 60_000);
+  const linkedId = useSyncExternalStore(never, linkedReport, () => null);
+  const [status, setStatus] = useState<ReportStatus | null>(null);
   const [type, setType] = useState<ReportType | "all">("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // undefined until something is chosen or closed, so a shared link can open first.
+  const [chosenId, setSelectedId] = useState<string | null | undefined>(undefined);
+  const selectedId = chosenId === undefined ? linkedId : chosenId;
   const [focus, setFocus] = useState<Focus | null>(null);
   const [nextWarning, setNextWarning] = useState(0);
+  const mapBox = useRef<HTMLDivElement>(null);
 
   const ofType = (reports ?? []).filter((r) => type === "all" || r.type === type);
-  const shown = ofType.filter((r) => status === "all" || r.status === status);
+  const shown = ofType.filter((r) => !status || r.status === status);
   const selected = reports?.find((r) => r.id === selectedId) ?? null;
 
   const warnings = findFloodWarnings(reports ?? [], now);
@@ -47,75 +57,26 @@ export default function LiveMap() {
   function showWarning() {
     setFocus({ lat: warning.lat, lng: warning.lng });
     setNextWarning((n) => n + 1);
-    setStatus("all");
+    setStatus(null);
     setType("all");
     setSelectedId(null);
+  }
+
+  // On phones the list is below the map, so bring the map back into view.
+  function selectFromList(id: string) {
+    setSelectedId(id);
+    mapBox.current?.scrollIntoView({ block: "nearest" });
   }
 
   let message = "";
   if (failed) message = "Can't refresh. Trying again…";
   else if (!reports) message = "Loading reports…";
-  else if (reports.length === 0) message = "No reports yet";
-  else if (shown.length === 0) message = "No reports match these filters";
+  else if (reports.length === 0) message = "No reports yet. Be the first to add one.";
+  else if (shown.length === 0) message = "No reports match these filters.";
 
   return (
-    <div className="flex h-full flex-col">
-      <div aria-live="polite">
-        {warning && (
-          <button
-            type="button"
-            onClick={showWarning}
-            className="block w-full bg-status-new px-4 py-2 text-left text-white"
-          >
-            <span className="block font-bold">
-              ⚠ Flood warning{warnings.length > 1 && ` in ${warnings.length} areas`}
-            </span>
-            <span className="block text-sm">
-              {warning.count} flood reports close together, latest {timeAgo(warning.latest, now)}
-              {warning.includesDemo && " (demo data)"}. Tap to see the area.
-            </span>
-          </button>
-        )}
-      </div>
-      <div className="space-y-2 bg-white px-2 py-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
-          {STATUSES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => setStatus(value)}
-              className={chip(status === value)}
-            >
-              {value !== "all" && (
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ background: STATUS[value].color }}
-                />
-              )}
-              {value === "all" ? "All" : STATUS[value].label}
-              <span className="opacity-60">
-                {value === "all" ? ofType.length : ofType.filter((r) => r.status === value).length}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by type">
-          {TYPES.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={type === option.value}
-              onClick={() => setType(option.value)}
-              className={chip(type === option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="relative isolate min-h-0 flex-1">
+    <div className="lg:grid lg:h-full lg:grid-cols-[26rem_minmax(0,1fr)]">
+      <div ref={mapBox} className="relative isolate h-[46dvh] lg:order-2 lg:h-auto">
         <div className="absolute inset-0">
           <ReportMap
             reports={shown}
@@ -125,26 +86,102 @@ export default function LiveMap() {
             onSelect={setSelectedId}
           />
         </div>
+        <div aria-live="polite" className="absolute inset-x-3 top-3 z-[1000] lg:inset-x-auto lg:left-5 lg:top-5 lg:w-96">
+          {warning && (
+            <button
+              type="button"
+              onClick={showWarning}
+              className="flex w-full animate-rise items-center gap-3 rounded-2xl bg-status-new p-3 text-left text-white shadow-lg transition-transform hover:-translate-y-0.5"
+            >
+              <span className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <span className="absolute inset-0 animate-ring rounded-xl border-2 border-white" aria-hidden="true" />
+                <Icon name="alert" className="size-6" />
+              </span>
+              <span>
+                <span className="block font-bold">
+                  Flood warning{warnings.length > 1 && ` in ${warnings.length} areas`}
+                </span>
+                <span className="block text-sm">
+                  {warning.count} flood reports close together, latest {timeAgo(warning.latest, now)}
+                  {warning.includesDemo && " (demo data)"}. Tap to see the area.
+                </span>
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
 
-        {message && (
-          <p
-            role="status"
-            className="absolute left-1/2 top-3 z-[1000] -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-4 py-1.5 text-sm shadow"
-          >
-            {message}
-          </p>
+      <div className="relative z-10 -mt-5 rounded-t-3xl bg-surface p-5 lg:mt-0 lg:overflow-y-auto lg:rounded-none lg:p-6 lg:shadow-[4px_0_24px_rgb(7_43_63/0.1)]">
+        {selected && (
+          <ReportDetails
+            key={selected.id}
+            report={selected}
+            now={now}
+            onClose={() => setSelectedId(null)}
+            onChanged={refresh}
+          />
         )}
 
-        {selected ? (
-          <ReportDetails report={selected} now={now} onClose={() => setSelectedId(null)} />
-        ) : (
-          <Link
-            href="/report"
-            className="absolute bottom-7 left-1/2 z-[1000] -translate-x-1/2 whitespace-nowrap rounded-full bg-navy px-6 py-3 font-semibold text-white shadow-lg"
-          >
-            Report a problem
-          </Link>
-        )}
+        <div className={selected ? "lg:hidden" : ""}>
+          <Hero raining={!!rain && rain.level !== "none"} />
+          {rain && <RainCard rain={rain} />}
+
+          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Filter by status">
+            {STATUSES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={status === value}
+                onClick={() => setStatus(status === value ? null : value)}
+                className={`rounded-xl border p-3 text-left transition-colors ${
+                  status === value ? "border-accent bg-foam" : "border-ink/15 hover:border-ink/40"
+                }`}
+              >
+                <span className="block font-display text-3xl font-bold leading-none">
+                  <CountUp value={ofType.filter((r) => r.status === value).length} />
+                </span>
+                <span className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
+                  <span className="size-2.5 rounded-full" style={{ background: STATUS[value].color }} />
+                  {STATUS[value].label}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-xl font-bold">
+              Latest reports
+              {reports && !failed && (
+                <span className="relative size-2.5 rounded-full bg-status-fixed" title="Updates on its own">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-status-fixed" />
+                </span>
+              )}
+            </h2>
+            <div className="flex rounded-lg bg-mist p-1" role="group" aria-label="Filter by type">
+              {TYPES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={type === option.value}
+                  onClick={() => setType(option.value)}
+                  className={`rounded-md px-3 py-1 text-sm font-medium ${
+                    type === option.value ? "bg-surface shadow-sm" : "text-ink/70 hover:text-ink"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {message && (
+            <p role="status" className="mt-3 rounded-xl bg-mist p-3 text-sm">
+              {message}
+            </p>
+          )}
+          <div className="mt-2">
+            <ReportFeed reports={shown} now={now} onSelect={selectFromList} />
+          </div>
+        </div>
       </div>
     </div>
   );

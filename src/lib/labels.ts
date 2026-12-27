@@ -2,10 +2,10 @@ import type { ReportStatus, ReportType } from "./types";
 
 /** `color` is for map pins, `badge` for labels in the page. */
 export const STATUS: Record<ReportStatus, { label: string; color: string; badge: string }> = {
-  new: { label: "New", color: "#d92d20", badge: "bg-status-new text-white" },
+  new: { label: "New", color: "#d13a26", badge: "bg-status-new text-white" },
   in_progress: {
     label: "In progress",
-    color: "#f5b700",
+    color: "#f2b01e",
     badge: "bg-status-progress text-navy",
   },
   fixed: { label: "Fixed", color: "#15803d", badge: "bg-status-fixed text-white" },

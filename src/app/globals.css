@@ -1,28 +1,230 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy: #13245c;
-  --color-water: #2fa8e8;
-  --color-mist: #f1f6fd;
-  --color-status-new: #d92d20;
-  --color-status-progress: #f5b700;
+  --color-navy: #072b3f;
+  --color-sea: #0a5f8c;
+  --color-water: #22a9e0;
+  --color-foam: #d9f0fa;
+  --color-mist: #edf4f7;
+  /* These change in dark mode: text, cards, links and error text. */
+  --color-ink: #072b3f;
+  --color-surface: #ffffff;
+  --color-accent: #0a5f8c;
+  --color-danger: #d13a26;
+  --color-status-new: #d13a26;
+  --color-status-progress: #f2b01e;
   --color-status-fixed: #15803d;
+  --shadow-card: 0 1px 2px rgb(7 43 63 / 0.06), 0 8px 24px -12px rgb(7 43 63 / 0.18);
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-bricolage);
+  --font-urdu: var(--font-nastaliq);
 }
 
 :root {
   color-scheme: light;
 }
 
-body {
-  background: var(--color-mist);
-  color: var(--color-navy);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-navy: #0a3047;
+  --color-foam: #123a50;
+  --color-mist: #06141e;
+  --color-ink: #e6f1f7;
+  --color-surface: #0f2433;
+  --color-accent: #6cc8f0;
+  --color-danger: #ff8f7a;
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 26px -14px rgb(0 0 0 / 0.8);
 }
 
-/* No box around a map pin after a mouse click; keyboard focus still shows. */
-.leaflet-interactive:focus:not(:focus-visible) {
-  outline: none;
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-water);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold transition-colors disabled:opacity-40;
+  }
+  .btn-main {
+    @apply bg-sea text-white hover:bg-navy;
+  }
+  .btn-plain {
+    @apply border border-ink/20 bg-surface hover:border-ink/50;
+  }
+  .card {
+    @apply rounded-2xl bg-surface shadow-card;
+  }
+  .field {
+    @apply mt-1.5 w-full rounded-xl border border-ink/25 bg-surface p-3 font-normal placeholder:text-ink/45;
+  }
+  .choice {
+    @apply cursor-pointer rounded-xl border border-ink/20 bg-surface text-center font-medium transition-colors hover:border-ink/50 has-checked:border-accent has-checked:bg-foam has-focus-visible:outline-3 has-focus-visible:outline-water;
+  }
+  .alert {
+    @apply rounded-xl bg-status-new/10 p-3 text-sm text-danger;
+  }
+}
+
+/* Calmer map colours, so the pins stand out. */
+.leaflet-tile-pane {
+  filter: saturate(0.45) brightness(1.05) contrast(0.94);
+}
+:root .leaflet-container {
+  background: #d5e6ec;
+  font-family: inherit;
+}
+
+/* The same map turned dark: inverted, then the hues turned back. */
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.95) contrast(0.88);
+}
+:root[data-theme="dark"] .leaflet-container {
+  background: #0b1d29;
+}
+:root[data-theme="dark"] .leaflet-bar a,
+:root[data-theme="dark"] .leaflet-control-attribution,
+:root[data-theme="dark"] .leaflet-control-attribution a {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.pin {
+  position: relative;
+  transition: transform 0.15s;
+  transform-origin: 50% 100%;
+}
+.pin svg {
+  display: block;
+  width: 34px;
+  height: 42px;
+  filter: drop-shadow(0 3px 4px rgb(7 43 63 / 0.35));
+}
+.pin-selected {
+  transform: scale(1.35);
+}
+
+/* Movement. All of it stops for people who ask their device for less motion. */
+@theme {
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-fade: fade 0.3s ease-out backwards;
+  --animate-pop: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  --animate-sheet: sheet 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-wave: wave 9s linear infinite;
+  --animate-drive: drive 0.5s ease-in-out infinite alternate;
+  --animate-road: road 0.9s linear infinite;
+  --animate-rain: rain 0.9s linear infinite;
+  --animate-ring: ring 2s ease-out infinite;
+  --animate-draw: draw 0.5s 0.75s ease-out backwards;
+  --animate-turn: turn 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  --animate-approach: approach 2.4s cubic-bezier(0.3, 0.6, 0.3, 1) backwards;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.5); }
+}
+@keyframes sheet {
+  from { opacity: 0; transform: translateY(40%); }
+}
+@keyframes wave {
+  to { transform: translateX(-50%); }
+}
+@keyframes drive {
+  to { transform: translateY(-2px); }
+}
+@keyframes road {
+  to { background-position-x: -24px; }
+}
+@keyframes rain {
+  from { transform: translateY(-30px); opacity: 0; }
+  20% { opacity: 0.7; }
+  to { transform: translateY(260px); opacity: 0; }
+}
+@keyframes ring {
+  from { transform: scale(0.4); opacity: 0.8; }
+  80%, to { transform: scale(1.7); opacity: 0; }
+}
+@keyframes turn {
+  from { opacity: 0; transform: rotate(-150deg) scale(0.3); }
+}
+@keyframes approach {
+  from { left: 0; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 24; }
+}
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-60px); }
+  70% { transform: translateY(4px); }
+}
+@keyframes fall {
+  from { opacity: 0; transform: translateY(-110px) scale(0.8); }
+  80% { transform: translateY(6px) scale(1.08, 0.92); }
+}
+
+/* The theme switch draws its own circle, so the browser's cross-fade is off. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.pin-drop {
+  animation: drop-in 0.55s cubic-bezier(0.3, 0.9, 0.4, 1) backwards;
+}
+.pin-urgent::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 44px;
+  height: 28px;
+  margin-left: -22px;
+  border-radius: 50%;
+  border: 3px solid var(--color-status-new);
+  animation: ring 2s ease-out infinite;
+}
+.success-drop {
+  animation: fall 0.6s cubic-bezier(0.5, 0, 0.7, 1) backwards;
+}
+.success-ring {
+  animation: ring 1.6s 0.55s ease-out 2 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .rain-drop,
+  .success-ring,
+  .pin-urgent::before {
+    display: none;
+  }
 }
