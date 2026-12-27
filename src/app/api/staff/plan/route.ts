@@ -1,5 +1,5 @@
 import { makePlan } from "@/lib/plan";
-import { isStaff } from "@/lib/staff-auth";
+import { signedIn } from "@/lib/staff-auth";
 import { getStore } from "@/lib/store";
 
 export const maxDuration = 60;
@@ -10,7 +10,7 @@ function fail(status: number, error: string) {
 
 /** Asks Gemini which open reports to attend first. */
 export async function POST() {
-  if (!(await isStaff())) return fail(401, "Please sign in.");
+  if (!(await signedIn())) return fail(401, "Please sign in.");
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return fail(503, "Gemini is not set up.");
 

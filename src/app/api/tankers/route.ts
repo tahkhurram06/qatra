@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { getStore } from "@/lib/store";
+import { isInKarachi } from "@/lib/report-rules";
 import {
   GALLONS,
   MAX_ADDRESS,
@@ -8,6 +9,7 @@ import {
   normalizePhone,
 } from "@/lib/tanker-rules";
 import type { NewTankerRequest } from "@/lib/types";
+import { addressKey } from "@/lib/visitor";
 
 function fail(status: number, error: string) {
   return Response.json({ error }, { status });
@@ -35,7 +37,11 @@ function parse(body: unknown): NewTankerRequest | string {
   if (!address) return "Enter your address.";
   if (!gallons) return "Choose how much water you need.";
 
-  return { name, phone, area, address, gallons };
+  // Sharing where to deliver is optional.
+  const { lat, lng } = data;
+  const home = typeof lat === "number" && typeof lng === "number" && isInKarachi(lat, lng);
+
+  return { name, phone, area, address, gallons, lat: home ? lat : null, lng: home ? lng : null };
 }
 
 /** Only the number waiting. The list itself holds private details. */
@@ -63,6 +69,9 @@ export async function POST(request: Request) {
 
   try {
     const store = getStore();
+    if (!(await store.hit(`tanker-from:${addressKey(request)}`, 3_600_000, 10))) {
+      return fail(429, "Too many requests from this connection. Try again in an hour.");
+    }
     const tankers = await store.listTankers();
     if (tankers.some((t) => (t.status === "waiting" || t.status === "on_the_way") && t.phone === input.phone)) {
       return fail(409, "This phone number already has a request in the queue.");

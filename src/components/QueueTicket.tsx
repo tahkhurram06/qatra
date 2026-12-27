@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { distance } from "@/lib/geo";
 import { timeAgo } from "@/lib/labels";
 import type { TankerTicket } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
@@ -8,6 +10,12 @@ import { saveTicket } from "@/lib/use-ticket";
 import AlertsButton from "./AlertsButton";
 import { useT } from "@/lib/i18n";
 import Icon from "./Icon";
+
+// Leaflet needs the browser, so it is not rendered on the server.
+const TrackMap = dynamic(() => import("./TrackMap"), {
+  ssr: false,
+  loading: () => <div className="h-52 rounded-xl bg-water/10" />,
+});
 
 export default function QueueTicket({ id }: { id: string }) {
   const { data: ticket, now, failed, missing, refresh } = usePoll<TankerTicket>(
@@ -68,6 +76,27 @@ export default function QueueTicket({ id }: { id: string }) {
         <p className="mt-5 font-semibold">
           {t("{gallons} gallons to {area}", { gallons: ticket.gallons.toLocaleString("en-US"), area: ticket.area })}
         </p>
+        {ticket.price !== null && (
+          <p className="mt-1 text-lg font-bold">
+            {t("Agreed price: Rs {n}", { n: ticket.price.toLocaleString("en-US") })}
+          </p>
+        )}
+        <div className="mt-4">
+          {ticket.truck ? (
+            <>
+              <TrackMap truck={ticket.truck} home={ticket.home} />
+              <p className="mt-2 text-sm font-medium">
+                {ticket.home &&
+                  t("{n} km from you", { n: (distance(ticket.truck, ticket.home) / 1000).toFixed(1) }) + " · "}
+                {t("Truck seen {ago}", { ago: timeAgo(ticket.truck.at, now, t) })}
+              </p>
+            </>
+          ) : (
+            <p className="rounded-xl bg-mist p-3 text-sm">
+              {t("The truck appears on a map once the driver shares their location.")}
+            </p>
+          )}
+        </div>
         <p className="mt-2 text-xs text-ink/70">
           {t(failed ? "Can't refresh. Trying again…" : "This updates on its own.")}
         </p>
@@ -144,7 +173,7 @@ export default function QueueTicket({ id }: { id: string }) {
           {t(failed ? "Can't refresh. Trying again…" : "This updates on its own.")}
         </p>
 
-        <AlertsButton />
+        <AlertsButton ticketId={ticket.id} />
 
         {confirming ? (
           <div className="mt-6 grid grid-cols-2 gap-2">

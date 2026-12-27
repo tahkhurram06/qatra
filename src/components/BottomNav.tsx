@@ -16,7 +16,7 @@ export default function BottomNav() {
     <nav
       aria-label="Main"
       dir={dir}
-      className="grid shrink-0 grid-cols-3 border-t border-ink/10 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="grid shrink-0 grid-cols-4 border-t border-ink/10 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {TABS.map((tab) => {
         const active = pathname === tab.href;

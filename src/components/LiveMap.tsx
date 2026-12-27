@@ -11,6 +11,7 @@ import { usePoll } from "@/lib/use-poll";
 import { useReports } from "@/lib/use-reports";
 import CountUp from "./CountUp";
 import Hero from "./Hero";
+import HomeAlerts from "./HomeAlerts";
 import Icon from "./Icon";
 import RainCard from "./RainCard";
 import ReportDetails from "./ReportDetails";
@@ -130,6 +131,7 @@ export default function LiveMap() {
         <div className={selected ? "lg:hidden" : ""}>
           <Hero raining={!!rain && rain.level !== "none"} />
           {rain && <RainCard rain={rain} />}
+          <HomeAlerts />
 
           <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={t("Filter by status")}>
             {STATUSES.map((value) => (

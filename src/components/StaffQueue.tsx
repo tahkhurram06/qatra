@@ -4,6 +4,7 @@ import { useState } from "react";
 import { timeAgo } from "@/lib/labels";
 import type { TankerRequest, TankerStatus } from "@/lib/types";
 import { DemoTag } from "./Tags";
+import { MAX_PRICE } from "@/lib/tanker-rules";
 
 const CLOSED: Partial<Record<TankerStatus, string>> = {
   delivered: "Delivered",
@@ -15,8 +16,13 @@ export default function StaffQueue(props: {
   tankers: TankerRequest[];
   now: number;
   busy: boolean;
-  onChange: (id: string, status: TankerStatus) => void;
+  onChange: (id: string, status: TankerStatus, price?: number) => void;
 }) {
+  /** The request whose price is being entered. */
+  const [pricing, setPricing] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const driverLink = (tanker: TankerRequest) => `${window.location.origin}/driver/${tanker.driverToken}`;
   // A second tap is needed to cancel someone's request.
   const [cancelling, setCancelling] = useState<string | null>(null);
 
@@ -47,18 +53,83 @@ export default function StaffQueue(props: {
               <span className="text-ink/70"> · {timeAgo(tanker.createdAt, props.now)} </span>
               {tanker.isDemo && <DemoTag />}
             </p>
+            {tanker.lat !== null && (
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${tanker.lat}&mlon=${tanker.lng}#map=17/${tanker.lat}/${tanker.lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-medium text-accent underline"
+              >
+                Open location
+              </a>
+            )}
           </div>
         </div>
+        {sent && tanker.price !== null && (
+          <p className="mt-2 text-sm font-semibold">Agreed price: Rs {tanker.price.toLocaleString("en-US")}</p>
+        )}
+        {sent && tanker.driverToken && (
+          <div className="mt-2 rounded-xl bg-mist p-3 text-sm">
+            <p className="font-semibold">Driver&apos;s link</p>
+            <p className="text-ink/70">
+              {tanker.driverAt ? `Driver last seen ${timeAgo(tanker.driverAt, props.now)}` : "Not sharing location yet"}
+            </p>
+            <div className="mt-2 flex gap-4 font-semibold">
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(driverLink(tanker));
+                  setCopied(tanker.id);
+                }}
+                className="underline"
+              >
+                {copied === tanker.id ? "Copied" : "Copy"}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Qatra delivery. Open for the address, then tap "Share my location": ${driverLink(tanker)}`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                Send on WhatsApp
+              </a>
+              <a href={driverLink(tanker)} target="_blank" rel="noreferrer" className="underline">
+                Open
+              </a>
+            </div>
+          </div>
+        )}
+        {pricing === tanker.id && !sent && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const price = Number(new FormData(event.currentTarget).get("price"));
+              setPricing(null);
+              props.onChange(tanker.id, "on_the_way", price);
+            }}
+            className="mt-3 flex items-end gap-2"
+          >
+            <label className="min-w-0 flex-1 text-sm font-semibold">
+              Agreed price (Rs)
+              <input name="price" type="number" min={0} max={MAX_PRICE} step={1} required autoFocus className="field" />
+            </label>
+            <button type="submit" disabled={props.busy} className="btn btn-main px-4 py-2.5 text-sm">
+              Send tanker
+            </button>
+          </form>
+        )}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={props.busy}
-            onClick={() => props.onChange(tanker.id, sent ? "delivered" : "on_the_way")}
+            onClick={() =>
+              sent ? props.onChange(tanker.id, "delivered") : setPricing(pricing === tanker.id ? null : tanker.id)
+            }
             className={`rounded-lg py-2 text-sm font-semibold text-white disabled:opacity-40 ${
               sent ? "bg-status-fixed" : "bg-sea"
             }`}
           >
-            {sent ? "Delivered" : "On the way"}
+            {sent ? "Delivered" : "Send"}
           </button>
           <button
             type="button"

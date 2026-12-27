@@ -22,6 +22,9 @@ export type SendResult =
   | { status: "saved" }
   | { status: "rejected"; error: string };
 
+/** "busy" means too many reports for now: the same one may be accepted later. */
+type Posted = SendResult | { status: "busy"; error: string };
+
 interface Outbox {
   waiting: number;
   /** The last saved report that has now reached the server. */
@@ -74,7 +77,7 @@ function run<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => IDBRe
 
 const waiting = () => run<Draft[]>("readonly", (store) => store.getAll());
 
-async function post(draft: Draft): Promise<SendResult> {
+async function post(draft: Draft): Promise<Posted> {
   try {
     const response = await fetch("/api/reports", {
       method: "POST",
@@ -87,7 +90,8 @@ async function post(draft: Draft): Promise<SendResult> {
     // A server fault passes; a refused report would be refused again.
     if (response.status >= 500) return { status: "saved" };
     const data = await response.json().catch(() => ({}));
-    return { status: "rejected", error: data.error ?? "The report was not accepted." };
+    const error = data.error ?? "The report was not accepted.";
+    return { status: response.status === 429 ? "busy" : "rejected", error };
   } catch {
     return { status: "saved" };
   }
@@ -95,7 +99,9 @@ async function post(draft: Draft): Promise<SendResult> {
 
 /** Sends now if possible, otherwise keeps the report for later. */
 export async function sendOrSave(draft: Draft): Promise<SendResult> {
-  const result: SendResult = navigator.onLine ? await post(draft) : { status: "saved" };
+  const posted: Posted = navigator.onLine ? await post(draft) : { status: "saved" };
+  // Sent from the form: say so now, and the form keeps what was filled in.
+  const result: SendResult = posted.status === "busy" ? { status: "rejected", error: posted.error } : posted;
   if (result.status === "saved") {
     // Throws if the browser won't store it; the form then says it was not sent.
     await run("readwrite", (store) => store.put(draft));
@@ -110,7 +116,8 @@ async function sendWaiting() {
   for (const draft of await waiting()) {
     if (!navigator.onLine) break;
     const result = await post(draft);
-    if (result.status === "saved") break;
+    // Kept on the phone, and tried again later.
+    if (result.status === "saved" || result.status === "busy") break;
     await run("readwrite", (store) => store.delete(draft.id));
     set(result.status === "sent" ? { sentId: draft.id } : { error: result.error });
   }

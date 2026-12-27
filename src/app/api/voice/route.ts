@@ -1,3 +1,5 @@
+import { getStore } from "@/lib/store";
+import { addressKey } from "@/lib/visitor";
 import { listen } from "@/lib/voice";
 
 export const maxDuration = 60;
@@ -7,20 +9,8 @@ const MAX_AUDIO_CHARS = 1_400_000;
 /** A WAV file, which starts with "RIFF". */
 const WAV = /^UklGR[A-Za-z0-9+/]+={0,2}$/;
 
-// A simple brake on one address using up the Gemini allowance. Each server copy
-// counts separately, so it slows abuse down rather than stopping it.
-const RECENT_MS = 10 * 60_000;
+/** One address may send this many recordings in ten minutes. */
 const LIMIT = 10;
-const calls = new Map<string, number[]>();
-
-function tooMany(address: string) {
-  const now = Date.now();
-  if (calls.size > 500) calls.clear();
-  const recent = (calls.get(address) ?? []).filter((time) => now - time < RECENT_MS);
-  recent.push(now);
-  calls.set(address, recent);
-  return recent.length > LIMIT;
-}
 
 function fail(status: number, error: string) {
   return Response.json({ error }, { status });
@@ -33,9 +23,6 @@ export async function POST(request: Request) {
   if (Number(request.headers.get("content-length")) > MAX_AUDIO_CHARS + 1000) {
     return fail(413, "The recording is too long.");
   }
-  if (tooMany(request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local")) {
-    return fail(429, "Too many recordings. Please type for a few minutes.");
-  }
 
   const audio = (await request.json().catch(() => null))?.audio;
   if (typeof audio !== "string" || audio.length > MAX_AUDIO_CHARS || !WAV.test(audio)) {
@@ -43,6 +30,9 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (!(await getStore().hit(`voice:${addressKey(request)}`, 10 * 60_000, LIMIT))) {
+      return fail(429, "Too many recordings. Please type for a few minutes.");
+    }
     return Response.json(await listen(apiKey, audio));
   } catch (error) {
     // Only the message: the full error can carry the request and its key.

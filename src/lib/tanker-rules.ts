@@ -5,6 +5,8 @@ export const GALLONS = [1000, 2000, 3000, 5000];
 export const MAX_NAME = 60;
 export const MAX_AREA = 60;
 export const MAX_ADDRESS = 200;
+/** Rupees. Only stops typing mistakes. */
+export const MAX_PRICE = 100_000;
 
 /** Suggestions only; any area can be typed. */
 export const AREAS = [

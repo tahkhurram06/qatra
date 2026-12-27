@@ -11,6 +11,8 @@ import {
 } from "@/lib/tanker-rules";
 import { usePoll } from "@/lib/use-poll";
 import { saveTicket } from "@/lib/use-ticket";
+import { isInKarachi } from "@/lib/report-rules";
+import type { Point } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import Icon from "./Icon";
 
@@ -26,6 +28,26 @@ export default function TankerForm() {
   const [gallons, setGallons] = useState(GALLONS[0]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [home, setHome] = useState<Point | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationMessage, setLocationMessage] = useState("");
+
+  function shareLocation() {
+    setLocating(true);
+    const done = (point: Point | null, message: string) => {
+      setHome(point);
+      setLocationMessage(message);
+      setLocating(false);
+    };
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        isInKarachi(coords.latitude, coords.longitude)
+          ? done({ lat: coords.latitude, lng: coords.longitude }, "Location added.")
+          : done(null, "Your location is outside Karachi."),
+      () => done(null, "Couldn't get your location."),
+      { enableHighAccuracy: true, timeout: 25_000 },
+    );
+  }
 
   async function submit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +65,7 @@ export default function TankerForm() {
       const response = await fetch("/api/tankers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...Object.fromEntries(form), gallons }),
+        body: JSON.stringify({ ...Object.fromEntries(form), gallons, ...home }),
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok) saveTicket(data.id);
@@ -130,6 +152,16 @@ export default function TankerForm() {
             className="field"
           />
         </label>
+
+        <div className="sm:col-span-2">
+          <button type="button" onClick={shareLocation} disabled={locating} className="btn btn-plain w-full text-sm">
+            <Icon name={home ? "check" : "pin"} className="size-4.5" />
+            {t(locating ? "Finding you…" : "Add my location (optional)")}
+          </button>
+          <p className="mt-1.5 text-xs text-ink/70" aria-live="polite">
+            {t(locationMessage || "It helps the driver find you, and shows the truck coming to your door.")}
+          </p>
+        </div>
 
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 font-semibold">{t("Water needed (gallons)")}</legend>

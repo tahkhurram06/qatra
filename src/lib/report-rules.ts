@@ -4,6 +4,8 @@ export const MAX_NOTE = 500;
 
 /** Keeps photos small, so uploads are quick and the database stays light. */
 export const MAX_PHOTO_CHARS = 900_000;
+/** A photo as the app sends it: a JPEG written out as text. */
+export const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 
 export const KARACHI_CENTER = { lat: 24.8607, lng: 67.0011 };
 

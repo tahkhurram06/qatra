@@ -191,7 +191,9 @@ export default function ReportForm() {
           <p className="mt-2 text-ink/75">
             {sent.how === "confirmed" && t("Staff can now see that this problem affects more people.")}
             {sent.how === "sent" &&
-              t("It is on the map as a new report. Gemini's urgency rating usually appears there within a few seconds.")}
+              t("It is on the map as a new report. Gemini's urgency rating usually appears there within a few seconds.") +
+                " " +
+                t("If Gemini sees no water problem in the photo, staff check it before it stays up.")}
             {sent.how === "saved" &&
               t("It has not been sent yet. It sends by itself when the internet returns, while Qatra is open. If you close Qatra, open it again later.")}
           </p>

@@ -1,36 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import type { Report, TankerRequest } from "@/lib/types";
+import { timeAgo } from "@/lib/labels";
+import type { Account, HistoryEntry, Member, Report, TankerRequest } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import CountUp from "./CountUp";
 import StaffLogin from "./StaffLogin";
 import StaffPlan from "./StaffPlan";
 import StaffQueue from "./StaffQueue";
 import StaffReports from "./StaffReports";
+import StaffTeam from "./StaffTeam";
 
 export default function Staff() {
   const { data, now, failed, signedOut, refresh } = usePoll<{
+    me: Member;
     reports: Report[];
     tankers: TankerRequest[];
+    history: HistoryEntry[];
+    team: Account[];
   }>("/api/staff");
   const [tab, setTab] = useState<"reports" | "tankers">("reports");
   const [busy, setBusy] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  async function change(kind: "reports" | "tankers", id: string, status: string) {
+  async function change(kind: "reports" | "tankers", id: string, body: object) {
     setBusy(true);
     setError("");
     try {
       const response = await fetch(`/api/staff/${kind}/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(body),
       });
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        setError(body.error ?? "The change could not be saved.");
+        const answer = await response.json().catch(() => ({}));
+        setError(answer.error ?? "The change could not be saved.");
       }
       refresh();
     } catch {
@@ -62,7 +67,7 @@ export default function Staff() {
     );
   }
 
-  const open = data.reports.filter((r) => r.status !== "fixed");
+  const open = data.reports.filter((r) => r.status !== "fixed" && !r.held);
   const waiting = data.tankers.filter((t) => t.status === "waiting");
   const totals = [
     { label: "New reports", value: open.filter((r) => r.status === "new").length },
@@ -78,7 +83,10 @@ export default function Staff() {
   return (
     <div dir="ltr" lang="en" data-english className="mx-auto max-w-7xl p-4 pb-8 lg:p-8">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold lg:text-4xl">Staff dashboard</h1>
+        <div>
+          <h1 className="text-3xl font-bold lg:text-4xl">Staff dashboard</h1>
+          <p className="text-sm text-ink/70">Signed in as {data.me.name}</p>
+        </div>
         <button type="button" onClick={signOut} className="btn btn-plain px-4 py-2 text-sm">
           Sign out
         </button>
@@ -126,7 +134,7 @@ export default function Staff() {
             highlight={highlight}
             now={now}
             busy={busy}
-            onChange={(id, status) => change("reports", id, status)}
+            onChange={(id, body) => change("reports", id, body)}
           />
         </section>
         <section className={tab === "tankers" ? "" : "hidden lg:block"}>
@@ -135,10 +143,24 @@ export default function Staff() {
             tankers={data.tankers}
             now={now}
             busy={busy}
-            onChange={(id, status) => change("tankers", id, status)}
+            onChange={(id, status, price) => change("tankers", id, { status, price })}
           />
         </section>
       </div>
+
+      <details className="card mt-6 p-4">
+        <summary className="cursor-pointer text-lg font-bold">History: who changed what</summary>
+        {data.history.length === 0 && <p className="mt-3 text-sm text-ink/70">No changes recorded yet.</p>}
+        <ul className="mt-2 divide-y divide-ink/10">
+          {data.history.map((entry) => (
+            <li key={entry.id} className="py-2 text-sm">
+              <strong>{entry.who}</strong> · {entry.action}
+              <span className="text-ink/60"> · {timeAgo(entry.at, now)}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {data.me.admin && <StaffTeam team={data.team} onChanged={refresh} />}
     </div>
   );
 }

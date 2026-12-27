@@ -19,6 +19,13 @@ async function findTicket(id: string): Promise<TankerTicket | null> {
     gallons: tanker.gallons,
     createdAt: tanker.createdAt,
     position: place === -1 ? null : place + 1,
+    price: tanker.price,
+    home: tanker.lat !== null && tanker.lng !== null ? { lat: tanker.lat, lng: tanker.lng } : null,
+    // The truck is shown only while it is coming.
+    truck:
+      tanker.status === "on_the_way" && tanker.driverLat !== null && tanker.driverLng !== null
+        ? { lat: tanker.driverLat, lng: tanker.driverLng, at: tanker.driverAt! }
+        : null,
   };
 }
 

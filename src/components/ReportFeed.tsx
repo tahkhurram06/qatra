@@ -2,7 +2,7 @@ import { STATUS, timeAgo, TYPE_LABEL } from "@/lib/labels";
 import type { Report } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import Icon from "./Icon";
-import { DemoTag, StatusBadge, Urgency } from "./Tags";
+import { DemoTag, ReopenedTag, StatusBadge, Urgency } from "./Tags";
 
 export default function ReportFeed(props: {
   reports: Report[];
@@ -49,6 +49,7 @@ export default function ReportFeed(props: {
                     <span className="sr-only"> {t("{n} more affected", { n: report.affected })}</span>
                   </span>
                 )}
+                {report.reopened && <ReopenedTag />}
                 {report.isDemo && <DemoTag />}
               </span>
             </span>

@@ -1,8 +1,10 @@
 import { after, connection } from "next/server";
-import { isInKarachi, MAX_NOTE, MAX_PHOTO_CHARS } from "@/lib/report-rules";
+import { tellNeighbours } from "@/lib/push";
+import { isInKarachi, MAX_NOTE, MAX_PHOTO_CHARS, PHOTO } from "@/lib/report-rules";
 import { getStore } from "@/lib/store";
 import type { NewReport } from "@/lib/types";
 import { rateReport } from "@/lib/urgency";
+import { addressKey, deviceId } from "@/lib/visitor";
 
 /** Leaves room for the Gemini rating that runs after the reply. */
 export const maxDuration = 60;
@@ -10,7 +12,12 @@ export const maxDuration = 60;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A report saved offline keeps the time it was made, up to this long ago. */
 const OLDEST_MS = 48 * 3_600_000;
-const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+
+// How many reports one phone, and one network address, may send in an hour.
+// The address limit is higher: many phones can share one on a mobile network.
+const HOUR = 3_600_000;
+const PER_DEVICE = 10;
+const PER_ADDRESS = 60;
 
 function fail(status: number, error: string) {
   return Response.json({ error }, { status });
@@ -37,11 +44,12 @@ function parse(body: unknown): { input: NewReport; photo: string } | string {
   return { input: { id, type, lat, lng, note: note.trim(), createdAt }, photo };
 }
 
-/** Every report, newest first. Photos are fetched one at a time. */
+/** Every public report, newest first. Photos are fetched one at a time. */
 export async function GET() {
   await connection();
   try {
-    return Response.json(await getStore().listReports());
+    const reports = await getStore().listReports();
+    return Response.json(reports.filter((r) => !r.held));
   } catch (error) {
     console.error(error);
     return fail(500, "Reports could not be loaded.");
@@ -67,12 +75,25 @@ export async function POST(request: Request) {
     const store = getStore();
     // A phone with a weak signal may send again what was already saved.
     const { id } = parsed.input;
-    const existing = id && (await store.listReports()).find((r) => r.id === id);
+    const existing = id && (await store.getReport(id));
     if (existing) return Response.json(existing);
 
-    const report = await store.createReport(parsed.input, parsed.photo);
+    const device = await deviceId();
+    if (
+      !(await store.hit(`report:${device}`, HOUR, PER_DEVICE)) ||
+      !(await store.hit(`report-from:${addressKey(request)}`, HOUR, PER_ADDRESS))
+    ) {
+      return fail(429, "Too many reports from this phone. Try again in an hour.");
+    }
+
+    const report = await store.createReport(parsed.input, parsed.photo, device);
     // Runs after the reply, so sending a report never waits on Gemini.
-    after(() => rateReport(report, parsed.photo));
+    after(async () => {
+      await rateReport(report, parsed.photo);
+      // Read again: a photo with no water problem is now held back.
+      const rated = await store.getReport(report.id);
+      if (rated) await tellNeighbours(rated, device);
+    });
     return Response.json(report, { status: 201 });
   } catch (error) {
     console.error(error);

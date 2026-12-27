@@ -16,6 +16,11 @@ export function DemoTag() {
   return <span className="rounded-md border border-ink/25 px-1.5 text-xs text-ink/70">{t("Demo data")}</span>;
 }
 
+export function ReopenedTag() {
+  const t = useT();
+  return <span className="rounded-md bg-status-new px-1.5 text-xs font-semibold text-white">{t("Reopened")}</span>;
+}
+
 /** Five bars, filled up to Gemini's rating. */
 export function Urgency({ level }: { level: number }) {
   const t = useT();

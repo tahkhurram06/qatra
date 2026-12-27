@@ -46,7 +46,7 @@ const SCHEMA = {
 /** Sends no names, phone numbers, addresses or photos. */
 export async function makePlan(apiKey: string, reports: Report[]): Promise<Plan> {
   const open = reports
-    .filter((r) => r.status !== "fixed")
+    .filter((r) => r.status !== "fixed" && !r.held)
     .sort((a, b) => (b.urgency ?? 0) - (a.urgency ?? 0) || b.affected - a.affected)
     .slice(0, MAX_REPORTS);
 

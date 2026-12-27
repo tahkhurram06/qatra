@@ -1,7 +1,7 @@
 // Lets Qatra open without internet. Nothing private is kept: no staff pages,
 // no tanker requests, only the public pages, their files and the report list.
-const CACHE = "qatra-v3";
-const PAGES = ["/", "/report", "/tanker"];
+const CACHE = "qatra-v4";
+const PAGES = ["/", "/report", "/tanker", "/areas"];
 
 // Matches the app's own files, wherever their names are written.
 // Vercel puts them under static/immutable/.
@@ -97,15 +97,28 @@ function markSaved(response) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-// Tapping a tanker alert opens the tanker screen.
+// An alert sent by the server, which arrives even when Qatra is closed.
+self.addEventListener("push", (event) => {
+  const data = event.data?.json() ?? {};
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? "Qatra", {
+      body: data.body,
+      icon: "/icon-192.png",
+      tag: data.tag,
+      data: { url: data.url },
+      vibrate: [400, 150, 400],
+    }),
+  );
+});
+
+// Tapping an alert opens the screen it is about; a tanker alert, the tanker.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const url = event.notification.data?.url ?? "/tanker";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window" })
-      .then(([open]) =>
-        open ? open.focus().then(() => open.navigate("/tanker")) : self.clients.openWindow("/tanker"),
-      ),
+      .then(([open]) => (open ? open.focus().then(() => open.navigate(url)) : self.clients.openWindow(url))),
   );
 });
 
