@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Account } from "@/lib/types";
+import PasswordInput from "./PasswordInput";
 
 /** The admin gives each member of staff their own sign-in. */
 export default function StaffTeam(props: { team: Account[]; onChanged: () => void }) {
@@ -68,7 +69,7 @@ export default function StaffTeam(props: { team: Account[]; onChanged: () => voi
         </label>
         <label className="text-sm font-semibold">
           Password (8 or more)
-          <input name="password" type="password" required minLength={8} autoComplete="new-password" className="field" />
+          <PasswordInput name="password" required minLength={8} autoComplete="new-password" />
         </label>
         <button type="submit" disabled={busy} className="btn btn-main text-sm">
           Add account

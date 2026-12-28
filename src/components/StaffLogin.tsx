@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Icon from "./Icon";
+import PasswordInput from "./PasswordInput";
 
 export default function StaffLogin({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState("");
@@ -58,13 +59,11 @@ export default function StaffLogin({ onDone }: { onDone: () => void }) {
         </label>
         <label className="block font-semibold">
           Password
-          <input
-            type="password"
+          <PasswordInput
             required
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="field"
           />
         </label>
         {error && (
