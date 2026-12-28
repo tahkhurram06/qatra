@@ -36,7 +36,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <OfflineBar />
         <TankerWatch />
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        {/* relative: keeps hidden inputs inside the scroll area, or the whole page scrolls too. */}
+        <main className="relative min-h-0 flex-1 overflow-y-auto">{children}</main>
         <BottomNav />
       </body>
     </html>
